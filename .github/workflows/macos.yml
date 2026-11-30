@@ -1,0 +1,54 @@
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/**
+      - core/macos/**
+      - core/awg/**
+      - installer/macos/**
+      - .github/workflows/macos.yml
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/macos/go.mod
+          cache-dependency-path: core/macos/go.sum
+
+      - name: AmneziaWG sources (core/awg)
+        run: bash core/awg/prepare.sh core/macos
+
+      - name: Build macOS core (lazeyka-core)
+        working-directory: core/macos
+        run: |
+          mkdir -p ../../build/macos-core
+          GOARCH=arm64 go build -trimpath -ldflags "-s -w -checklinkname=0 -buildid=" -o ../../build/macos-core/lazeyka-core .
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Flutter build (macOS)
+        working-directory: app
+        run: flutter build macos --release
+
+      - name: Package .dmg
+        run: |
+          VERSION="$(sed -nE 's/^version: ([^+[:space:]]+).*/\1/p' app/pubspec.yaml | head -1)"
+          APP_BUNDLE="$(find app/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)"
+          bash installer/macos/build-dmg.sh "$APP_BUNDLE" build/macos-core/lazeyka-core "$VERSION" arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lazeyka-macOS-dmg
+          path: installer/macos/Output/*.dmg
+          retention-days: 14

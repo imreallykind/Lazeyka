@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar / notification icon: white silhouette of the mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.6"
+        android:pathData="M42,98 L42,56 Q42,36 60,36 Q78,36 78,56 L78,98 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="16" android:strokeLineCap="round"
+        android:pathData="M34,98 L34,52 Q34,26 60,26 Q86,26 86,52 L86,98" />
+</vector>

@@ -1,0 +1,65 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, m4-windows, m5]
+    paths:
+      - app/**
+      - core/windows/**
+      - installer/windows/**
+      - .github/workflows/windows.yml
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/windows/go.mod
+          cache-dependency-path: core/windows/go.sum
+
+      - name: AmneziaWG sources (core/awg)
+        shell: bash
+        run: bash core/awg/prepare.sh core/windows
+
+      - name: Build service (lazeyka-svc.exe)
+        working-directory: core/windows
+        run: go build -trimpath -ldflags "-s -w -checklinkname=0 -buildid=" -o ../../build/svc/lazeyka-svc.exe .
+
+      - name: Wintun driver DLL
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\wintun.zip"
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51") { throw "wintun hash mismatch: $hash" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\wintun"
+          Copy-Item "$env:RUNNER_TEMP\wintun\wintun\bin\amd64\wintun.dll" build/svc/
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Flutter build
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $env:LAZEYKA_VERSION = (Select-String -Path app/pubspec.yaml -Pattern '^version: ([^+\s]+)').Matches[0].Groups[1].Value
+          & $iscc installer/windows/lazeyka.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lazeyka-Setup
+          path: installer/windows/Output/*.exe
+          retention-days: 14

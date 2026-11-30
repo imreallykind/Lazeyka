@@ -1,0 +1,231 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/windows/go.mod
+          cache-dependency-path: core/windows/go.sum
+
+      - name: Build core (libXray.aar)
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          bash core/build-android.sh
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing secrets: debug-signed build"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=lazeyka"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > app/android/key.properties
+
+      - name: Flutter build (Android)
+        working-directory: app
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+
+      - name: Prepare artifacts
+        run: |
+          VERSION="$(sed -nE 's/^version: ([^+[:space:]]+).*/\1/p' app/pubspec.yaml | head -1)"
+          mkdir -p release-assets
+          cp app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "release-assets/lazeyka-${VERSION}-android-arm64.apk"
+          cp app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "release-assets/lazeyka-${VERSION}-android-armv7.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-assets/*.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/windows/go.mod
+          cache-dependency-path: core/windows/go.sum
+
+      - name: AmneziaWG sources (core/awg)
+        shell: bash
+        run: bash core/awg/prepare.sh core/windows
+
+      - name: Build service (lazeyka-svc.exe)
+        working-directory: core/windows
+        run: go build -trimpath -ldflags "-s -w -checklinkname=0 -buildid=" -o ../../build/svc/lazeyka-svc.exe .
+
+      - name: Wintun driver DLL
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\wintun.zip"
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51") { throw "wintun hash mismatch: $hash" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\wintun"
+          Copy-Item "$env:RUNNER_TEMP\wintun\wintun\bin\amd64\wintun.dll" build/svc/
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Flutter build (Windows)
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $env:LAZEYKA_VERSION = (Select-String -Path app/pubspec.yaml -Pattern '^version: ([^+\s]+)').Matches[0].Groups[1].Value
+          & $iscc installer/windows/lazeyka.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: installer/windows/Output/*.exe
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/macos/go.mod
+          cache-dependency-path: core/macos/go.sum
+
+      - name: AmneziaWG sources (core/awg)
+        run: bash core/awg/prepare.sh core/macos
+
+      - name: Build macOS core (lazeyka-core)
+        working-directory: core/macos
+        run: |
+          mkdir -p ../../build/macos-core
+          GOARCH=arm64 go build -trimpath -ldflags "-s -w -checklinkname=0 -buildid=" -o ../../build/macos-core/lazeyka-core .
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Flutter build (macOS)
+        working-directory: app
+        run: flutter build macos --release
+
+      - name: Package .dmg
+        run: |
+          VERSION="$(sed -nE 's/^version: ([^+[:space:]]+).*/\1/p' app/pubspec.yaml | head -1)"
+          APP_BUNDLE="$(find app/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)"
+          bash installer/macos/build-dmg.sh "$APP_BUNDLE" build/macos-core/lazeyka-core "$VERSION" arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: installer/macos/Output/*.dmg
+
+  publish:
+    needs: [android, windows, macos]
+    if: always() && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.macos.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate version.json
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, json, os, re
+
+          with open('app/pubspec.yaml', encoding='utf-8') as f:
+              m = re.search(r'^version:\s*([^+\s]+)', f.read(), re.M)
+          version = m.group(1)
+
+          def entry(pattern):
+              files = glob.glob(os.path.join('dist', pattern))
+              if not files:
+                  return None
+              path = files[0]
+              h = hashlib.sha256()
+              with open(path, 'rb') as fp:
+                  for chunk in iter(lambda: fp.read(1 << 20), b''):
+                      h.update(chunk)
+              return {'url': os.path.basename(path), 'sha256': h.hexdigest()}
+
+          manifest = {
+              'version': version,
+              'min_version': '1.0.0',
+              'notes_ru': f'Лазейка {version}: универсальный VPN-клиент, поддержка macOS (.dmg), быстрые правила маршрутизации и публичные гео-базы.',
+              'notes_en': f'Lazeyka {version}: standalone VPN client, macOS (.dmg) support, quick routing rules, and public geo databases.',
+          }
+          for key, pat in [
+              ('android_arm64', '*android-arm64.apk'),
+              ('android_armv7', '*android-armv7.apk'),
+              ('windows', '*.exe'),
+              ('macos_arm64', '*macos-arm64.dmg'),
+          ]:
+              item = entry(pat)
+              if item:
+                  manifest[key] = item
+
+          with open('dist/version.json', 'w', encoding='utf-8') as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+          PY
+          cat dist/version.json
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != v* ]]; then
+            VERSION="$(sed -nE 's/^version: ([^+[:space:]]+).*/\1/p' app/pubspec.yaml | head -1)"
+            TAG="v${VERSION}"
+          fi
+          gh release create "$TAG" dist/* \
+            --title "Lazeyka ${TAG}" \
+            --generate-notes \
+            --latest

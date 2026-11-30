@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lazeyka</string>
+    <string name="vpn_channel">VPN connection</string>
+    <string name="vpn_on">VPN is on</string>
+    <string name="vpn_stop">Disconnect</string>
+    <string name="vpn_blocked">Internet blocked: VPN is down</string>
+    <string name="tile_connecting">Connecting…</string>
+    <string name="tile_blocked">Internet blocked</string>
+</resources>

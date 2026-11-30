@@ -1,0 +1,413 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Лазейка",
+  "refreshSubs": "Обновить подписки",
+  "routing": "Маршрутизация",
+  "settings": "Настройки",
+  "subsRefreshFailed": "Не все подписки обновились ({count}). Серверы остались прежними.",
+  "@subsRefreshFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noServers": "Серверов пока нет",
+  "noServersHint": "Добавьте ссылку подписки или ключ vless:// / hy2://",
+  "addSubscription": "Добавить подписку",
+  "setupRouting": "Настроить маршрутизацию",
+  "servers": "Серверы",
+  "checkAll": "Проверить всё",
+  "netOpen": "Интернет без ограничений",
+  "netOpenHint": "Зарубежные сайты отвечают напрямую.",
+  "netWhitelist": "Белые списки",
+  "netWhitelistHint": "Оператор пропускает только разрешённые сайты. VPN-серверы за рубежом сейчас недоступны — подключитесь к Wi-Fi.",
+  "netUnknown": "Не удалось определить",
+  "netUnknownHint": "Не отвечают даже российские сайты: нет сети или нужно войти на странице Wi-Fi.",
+  "netChecking": "Проверка сети…",
+  "netCheckingHint": "Проверяем, работают ли белые списки.",
+  "checkAgain": "Проверить ещё раз",
+  "gotIt": "Понятно",
+  "blockedPlate": "Интернет заблокирован: VPN отключился",
+  "reconnect": "Переподключить",
+  "disableProtection": "Выключить защиту",
+  "connect": "Подключить",
+  "disconnect": "Отключить",
+  "stateDisconnected": "Отключено",
+  "stateConnecting": "Подключение…",
+  "stateConnected": "Подключено",
+  "stateConnectedFor": "Подключено · {duration}",
+  "@stateConnectedFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "stateError": "Ошибка: {error}",
+  "@stateError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errorUnknown": "неизвестно",
+  "stateBlocked": "Интернет заблокирован",
+  "auto": "Авто",
+  "autoWith": "Авто · {name}",
+  "@autoWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundsCount": "{count} инб.",
+  "@inboundsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "check": "Проверить",
+  "collapse": "Свернуть",
+  "inbounds": "Инбаунды",
+  "autoInboundHint": "инбаунд с лучшим пингом",
+  "serverNotResponding": "Сервер не отвечает — попробуйте другой инбаунд",
+  "siteAlreadyListed": "Этот сайт уже в списке",
+  "serviceNotRunning": "служба Лазейки не запущена — переустановите приложение",
+  "errNoConnection": "нет связи с сервером подписки",
+  "errTls": "ошибка защищённого соединения",
+  "errHttpCode": "подписка ответила кодом {code}",
+  "@errHttpCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "errNoServersInLink": "в ссылке нет поддерживаемых серверов",
+  "keyName": "Ключ",
+  "modeFromSubscription": "Из подписки",
+  "serviceGosuslugi": "Госуслуги",
+  "serviceBanks": "Банки РФ",
+  "serviceYandex": "Яндекс",
+  "siteEmpty": "Введите сайт или IP",
+  "siteNoHost": "Не удалось найти адрес сайта в ссылке",
+  "siteBadMask": "Неверная маска подсети",
+  "siteInvalid": "Это не похоже на адрес сайта",
+  "ruleLocal": "Локальная сеть",
+  "ruleVpn": "{name} → VPN",
+  "@ruleVpn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleDirect": "{name} → напрямую",
+  "@ruleDirect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleBlock": "{name} → блок",
+  "@ruleBlock": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleAds": "Реклама",
+  "ruleMode": "Режим «{name}»",
+  "@ruleMode": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleRuInsideOnly": "Россия: работает только из РФ",
+  "ruleRuBlocked": "Россия: заблокировано",
+  "ruleRest": "Остальное",
+  "mySites": "Мои сайты",
+  "mode": "Режим",
+  "modeHintBlocked": "Через VPN только заблокированное, остальное напрямую",
+  "modeHintNonRu": "Напрямую только российские сайты",
+  "modeHintAll": "Весь трафик через VPN",
+  "modeHintProxyDefault": "По умолчанию через VPN",
+  "modeHintDirectDefault": "По умолчанию напрямую",
+  "fineTuning": "Тонкая настройка",
+  "fineTuningHint": "Сервисы, свои сайты, реклама, правила для России",
+  "rules": "Правила",
+  "countryRules": "Правила для России",
+  "countryRulesHint": "Заблокированное — через VPN, сайты «только из РФ» (банки, Госуслуги) — напрямую",
+  "blockAds": "Блокировать рекламу",
+  "bypassBittorrent": "BitTorrent напрямую",
+  "blockQuic": "Блокировать UDP 443 (QUIC)",
+  "directLanIp": "Локальные IP напрямую",
+  "directLanDomains": "Локальные домены напрямую",
+  "bypassRuDomains": "Российские домены напрямую",
+  "bypassRuIp": "Российские IP напрямую",
+  "services": "Сервисы",
+  "checkHeader": "Проверка",
+  "geoHeader": "Базы",
+  "geoLists": "Списки сайтов и адресов",
+  "geoBuiltin": "встроенные в приложение",
+  "geoUpdatedAt": "обновлены {time}",
+  "@geoUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "geoUpdated": "Базы обновлены",
+  "geoUpdateFailed": "Не удалось обновить базы",
+  "update": "Обновить",
+  "resetRouting": "Сбросить к настройкам подписки",
+  "resetRoutingTitle": "Сбросить настройки?",
+  "resetRoutingBody": "Ваши сервисы и «Мои сайты» будут удалены, режим вернётся к режиму подписки.",
+  "cancel": "Отмена",
+  "reset": "Сбросить",
+  "directShort": "Прямо",
+  "alwaysVpn": "Всегда через VPN",
+  "alwaysDirect": "Всегда напрямую",
+  "siteHint": "example.com, ссылка или IP",
+  "add": "Добавить",
+  "emptyList": "пусто",
+  "goesVpn": "через VPN",
+  "goesBlocked": "заблокирован",
+  "goesDirect": "напрямую",
+  "explainResult": "Пойдёт {where}\nПравило: {rule}",
+  "@explainResult": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      },
+      "rule": {
+        "type": "String"
+      }
+    }
+  },
+  "explainHint": "Куда пойдёт сайт? Например, youtube.com",
+  "subscriptions": "Подписки",
+  "connectionMethod": "Способ подключения",
+  "systemProxyHint": "Системный прокси: только программы, которые его поддерживают",
+  "tunHint": "TUN: весь трафик компьютера",
+  "proxy": "Прокси",
+  "splitTunneling": "Раздельное туннелирование",
+  "splitOffShort": "выключено",
+  "splitExcludeCount": "все, кроме выбранных ({count})",
+  "@splitExcludeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "splitIncludeCount": "только выбранные ({count})",
+  "@splitIncludeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "killSwitchHintProxy": "Недоступен в режиме системного прокси",
+  "killSwitchHint": "Если VPN упал, блокировать интернет, пока он не переподключится",
+  "fullProtection": "Полная защита Android",
+  "fullProtectionHint": "Защитит и когда приложение выгружено: включите «Постоянный VPN» и «Блокировать соединения без VPN» для Лазейки",
+  "theme": "Тема",
+  "themeLight": "Светлая",
+  "themeDark": "Тёмная",
+  "language": "Язык",
+  "sendLogs": "Отправить логи",
+  "sendLogsHint": "Ключи и адреса подписок скрыты",
+  "version": "Версия",
+  "advanced": "Расширенные",
+  "logs": "Логи",
+  "xrayConfig": "Итоговый конфиг Xray",
+  "viewOnly": "Только просмотр",
+  "xrayConfigTitle": "Конфиг Xray",
+  "noServerSelected": "Сервер не выбран",
+  "splitOff": "Выключено",
+  "splitOffHint": "Все приложения через VPN",
+  "splitExclude": "Все, кроме выбранных",
+  "splitInclude": "Только выбранные",
+  "searchApp": "Поиск приложения",
+  "copy": "Копировать",
+  "share": "Поделиться",
+  "emptyText": "Пусто",
+  "addFailed": "Не удалось добавить: {error}",
+  "@addFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceHint": "https://… или vless:// / hy2:// / ss://",
+  "paste": "Вставить",
+  "loading": "Загрузка…",
+  "deleteSubTitle": "Удалить подписку?",
+  "deleteSubBody": "«{name}» и все её серверы пропадут из списка.",
+  "@deleteSubBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Удалить",
+  "noSubs": "Подписок нет",
+  "updateFailed": "Не удалось обновить: {error}",
+  "@updateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "serversCount": "{count} серв.",
+  "@serversCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updatedAt": "обновлено {time}",
+  "@updatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "everyHours": "каждые {hours} ч",
+  "@everyHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "bytesPerSec": "{value} Б/с",
+  "@bytesPerSec": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "kbPerSec": "{value} КБ/с",
+  "@kbPerSec": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mbPerSec": "{value} МБ/с",
+  "@mbPerSec": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "subLeftGb": "Осталось {value} ГБ",
+  "@subLeftGb": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "subUntil": "до {date}",
+  "@subUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnswer": "нет ответа",
+  "ms": "{value} мс",
+  "@ms": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateAvailable": "Доступна версия {version}",
+  "@appUpdateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "appUpdateRequired": "Эта версия устарела, обновите приложение",
+  "appUpdateInstall": "Обновить",
+  "appUpdateLater": "Позже",
+  "appUpdateDownloading": "Загрузка {percent}%",
+  "@appUpdateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "appUpdateFailed": "Не удалось скачать обновление",
+  "appUpdateBadFile": "Файл обновления повреждён, попробуйте ещё раз",
+  "appUpdateCheck": "Проверить обновления",
+  "appUpdateLatest": "Установлена последняя версия",
+  "appUpdateAllowInstall": "Разрешите установку из Лазейки и нажмите «Обновить» ещё раз",
+  "appUpdateCheckFailed": "Не удалось проверить обновления",
+  "appUpdateCancelled": "Установка отменена",
+  "scanQr": "Сканировать QR-код",
+  "scanQrFailed": "Не удалось открыть сканер QR",
+  "appUpdateAllowInstallTv": "Включите Лазейку в открывшемся списке «Установка неизвестных приложений». Android закроет Лазейку — откройте её снова и нажмите «Обновить»",
+  "tvSettingsHint": "Остальные настройки — в Лазейке на телефоне",
+  "tvNoServersHint": "Добавьте ссылку подписки. Её можно надиктовать голосом с пульта",
+  "tvPageTitle": "Подписка для Лазейки на телевизоре",
+  "tvPageField": "Ссылка подписки",
+  "tvPageSend": "Отправить",
+  "tvPageDone": "Готово",
+  "tvPageDoneHint": "Подписка добавлена на телевизор. Эту страницу можно закрыть.",
+  "tvPageWrongKey": "Ссылка устарела. Отсканируйте QR-код на телевизоре ещё раз.",
+  "tvImportTitle": "Добавьте подписку с телефона",
+  "tvImportStep1": "Наведите камеру телефона на QR-код",
+  "tvImportStep2": "Вставьте ссылку подписки и нажмите «Отправить»",
+  "tvImportStep3": "Или в Лазейке на телефоне: подписка → ⋮ → «Отправить на TV»",
+  "tvImportNote": "Телефон и телевизор должны быть в одной сети Wi-Fi. Ссылка идёт по домашней сети без шифрования.",
+  "tvImportManual": "Ввести вручную",
+  "tvImportNoNetwork": "Телевизор не подключён к домашней сети. Подключите Wi-Fi или кабель.",
+  "tvImportExpired": "Код устарел",
+  "tvImportRestart": "Показать новый код",
+  "sendToTv": "Отправить на TV",
+  "sentToTv": "Подписка отправлена на телевизор",
+  "notTvQr": "Это не QR-код с экрана Лазейки на телевизоре",
+  "netWhitelistNotif": "Работают белые списки",
+  "trayOpen": "Открыть Лазейку",
+  "getSubInBot": "Получить подписку в боте",
+  "trayQuit": "Выйти",
+  "autostart": "Запускать вместе с Windows",
+  "autostartHint": "Лазейка ждёт в трее, VPN сама не включает",
+  "sendToTvFailed": "Не удалось отправить: {error}",
+  "@sendToTvFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand (concept B, "arch-Л"): indigo, amber light, cream arch. -->
+    <color name="brand_indigo">#FF1E1B4B</color>
+    <color name="brand_amber">#FFF5B942</color>
+    <color name="brand_cream">#FFF5F0E6</color>
+</resources>

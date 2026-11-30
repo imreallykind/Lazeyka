@@ -1,0 +1,699 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'l10n.g.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class LEn extends L {
+  LEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Lazeyka';
+
+  @override
+  String get refreshSubs => 'Update subscriptions';
+
+  @override
+  String get routing => 'Routing';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String subsRefreshFailed(int count) {
+    return 'Some subscriptions failed to update ($count). Servers were kept.';
+  }
+
+  @override
+  String get noServers => 'No servers yet';
+
+  @override
+  String get noServersHint =>
+      'Add a subscription link or a vless:// / hy2:// key';
+
+  @override
+  String get addSubscription => 'Add subscription';
+
+  @override
+  String get setupRouting => 'Routing settings';
+
+  @override
+  String get servers => 'Servers';
+
+  @override
+  String get checkAll => 'Check all';
+
+  @override
+  String get netOpen => 'Unrestricted internet';
+
+  @override
+  String get netOpenHint => 'Foreign sites respond directly.';
+
+  @override
+  String get netWhitelist => 'Whitelists';
+
+  @override
+  String get netWhitelistHint =>
+      'Your carrier only lets approved sites through. VPN servers abroad are unreachable right now — connect to Wi-Fi.';
+
+  @override
+  String get netUnknown => 'Couldn\'t tell';
+
+  @override
+  String get netUnknownHint =>
+      'Even Russian sites don\'t respond: no network, or the Wi-Fi sign-in page is waiting.';
+
+  @override
+  String get netChecking => 'Checking network…';
+
+  @override
+  String get netCheckingHint => 'Checking whether whitelists are on.';
+
+  @override
+  String get checkAgain => 'Check again';
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String get blockedPlate => 'Internet blocked: the VPN dropped';
+
+  @override
+  String get reconnect => 'Reconnect';
+
+  @override
+  String get disableProtection => 'Turn off protection';
+
+  @override
+  String get connect => 'Connect';
+
+  @override
+  String get disconnect => 'Disconnect';
+
+  @override
+  String get stateDisconnected => 'Disconnected';
+
+  @override
+  String get stateConnecting => 'Connecting…';
+
+  @override
+  String get stateConnected => 'Connected';
+
+  @override
+  String stateConnectedFor(String duration) {
+    return 'Connected · $duration';
+  }
+
+  @override
+  String stateError(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String get errorUnknown => 'unknown';
+
+  @override
+  String get stateBlocked => 'Internet blocked';
+
+  @override
+  String get auto => 'Auto';
+
+  @override
+  String autoWith(String name) {
+    return 'Auto · $name';
+  }
+
+  @override
+  String inboundsCount(int count) {
+    return '$count inb.';
+  }
+
+  @override
+  String get check => 'Check';
+
+  @override
+  String get collapse => 'Collapse';
+
+  @override
+  String get inbounds => 'Inbounds';
+
+  @override
+  String get autoInboundHint => 'inbound with the best ping';
+
+  @override
+  String get serverNotResponding =>
+      'The server isn\'t responding — try another inbound';
+
+  @override
+  String get siteAlreadyListed => 'This site is already on the list';
+
+  @override
+  String get serviceNotRunning =>
+      'the Lazeyka service isn\'t running — reinstall the app';
+
+  @override
+  String get errNoConnection => 'can\'t reach the subscription server';
+
+  @override
+  String get errTls => 'secure connection error';
+
+  @override
+  String errHttpCode(int code) {
+    return 'the subscription returned code $code';
+  }
+
+  @override
+  String get errNoServersInLink => 'no supported servers in the link';
+
+  @override
+  String get keyName => 'Key';
+
+  @override
+  String get modeFromSubscription => 'From subscription';
+
+  @override
+  String get serviceGosuslugi => 'Gosuslugi';
+
+  @override
+  String get serviceBanks => 'Russian banks';
+
+  @override
+  String get serviceYandex => 'Yandex';
+
+  @override
+  String get siteEmpty => 'Enter a site or an IP';
+
+  @override
+  String get siteNoHost => 'Couldn\'t find a site address in the link';
+
+  @override
+  String get siteBadMask => 'Invalid subnet mask';
+
+  @override
+  String get siteInvalid => 'That doesn\'t look like a site address';
+
+  @override
+  String get ruleLocal => 'Local network';
+
+  @override
+  String ruleVpn(String name) {
+    return '$name → VPN';
+  }
+
+  @override
+  String ruleDirect(String name) {
+    return '$name → direct';
+  }
+
+  @override
+  String ruleBlock(String name) {
+    return '$name → blocked';
+  }
+
+  @override
+  String get ruleAds => 'Ads';
+
+  @override
+  String ruleMode(String name) {
+    return 'Mode “$name”';
+  }
+
+  @override
+  String get ruleRuInsideOnly => 'Russia: works only from Russia';
+
+  @override
+  String get ruleRuBlocked => 'Russia: blocked';
+
+  @override
+  String get ruleRest => 'Everything else';
+
+  @override
+  String get mySites => 'My sites';
+
+  @override
+  String get mode => 'Mode';
+
+  @override
+  String get modeHintBlocked => 'Only blocked sites via VPN, the rest direct';
+
+  @override
+  String get modeHintNonRu => 'Only Russian sites go direct';
+
+  @override
+  String get modeHintAll => 'All traffic via VPN';
+
+  @override
+  String get modeHintProxyDefault => 'Via VPN by default';
+
+  @override
+  String get modeHintDirectDefault => 'Direct by default';
+
+  @override
+  String get fineTuning => 'Fine-tuning';
+
+  @override
+  String get fineTuningHint => 'Services, your sites, ads, rules for Russia';
+
+  @override
+  String get rules => 'Rules';
+
+  @override
+  String get countryRules => 'Rules for Russia';
+
+  @override
+  String get countryRulesHint =>
+      'Blocked sites via VPN, Russia-only sites (banks, Gosuslugi) direct';
+
+  @override
+  String get blockAds => 'Block ads';
+
+  @override
+  String get bypassBittorrent => 'Bypass BitTorrent';
+
+  @override
+  String get blockQuic => 'Block UDP 443 (QUIC)';
+
+  @override
+  String get directLanIp => 'Direct LAN IP';
+
+  @override
+  String get directLanDomains => 'Direct LAN domains';
+
+  @override
+  String get bypassRuDomains => 'Bypass Russia domains';
+
+  @override
+  String get bypassRuIp => 'Bypass Russia IP';
+
+  @override
+  String get services => 'Services';
+
+  @override
+  String get checkHeader => 'Check';
+
+  @override
+  String get geoHeader => 'Databases';
+
+  @override
+  String get geoLists => 'Site and address lists';
+
+  @override
+  String get geoBuiltin => 'built into the app';
+
+  @override
+  String geoUpdatedAt(String time) {
+    return 'updated $time';
+  }
+
+  @override
+  String get geoUpdated => 'Databases updated';
+
+  @override
+  String get geoUpdateFailed => 'Couldn\'t update the databases';
+
+  @override
+  String get update => 'Update';
+
+  @override
+  String get resetRouting => 'Reset to subscription settings';
+
+  @override
+  String get resetRoutingTitle => 'Reset settings?';
+
+  @override
+  String get resetRoutingBody =>
+      'Your services and “My sites” will be removed, and the mode will go back to the subscription\'s.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get reset => 'Reset';
+
+  @override
+  String get directShort => 'Direct';
+
+  @override
+  String get alwaysVpn => 'Always via VPN';
+
+  @override
+  String get alwaysDirect => 'Always direct';
+
+  @override
+  String get siteHint => 'example.com, a link or an IP';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get emptyList => 'empty';
+
+  @override
+  String get goesVpn => 'via VPN';
+
+  @override
+  String get goesBlocked => 'blocked';
+
+  @override
+  String get goesDirect => 'direct';
+
+  @override
+  String explainResult(String where, String rule) {
+    return 'Goes $where\nRule: $rule';
+  }
+
+  @override
+  String get explainHint => 'Where will a site go? E.g. youtube.com';
+
+  @override
+  String get subscriptions => 'Subscriptions';
+
+  @override
+  String get connectionMethod => 'Connection method';
+
+  @override
+  String get systemProxyHint => 'System proxy: only apps that support it';
+
+  @override
+  String get tunHint => 'TUN: all of the computer\'s traffic';
+
+  @override
+  String get proxy => 'Proxy';
+
+  @override
+  String get splitTunneling => 'Split tunneling';
+
+  @override
+  String get splitOffShort => 'off';
+
+  @override
+  String splitExcludeCount(int count) {
+    return 'all except selected ($count)';
+  }
+
+  @override
+  String splitIncludeCount(int count) {
+    return 'only selected ($count)';
+  }
+
+  @override
+  String get killSwitchHintProxy => 'Unavailable in system proxy mode';
+
+  @override
+  String get killSwitchHint =>
+      'If the VPN drops, block the internet until it reconnects';
+
+  @override
+  String get fullProtection => 'Full Android protection';
+
+  @override
+  String get fullProtectionHint =>
+      'Protects even when the app is unloaded: turn on “Always-on VPN” and “Block connections without VPN” for Lazeyka';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get sendLogs => 'Send logs';
+
+  @override
+  String get sendLogsHint => 'Keys and subscription addresses are hidden';
+
+  @override
+  String get version => 'Version';
+
+  @override
+  String get advanced => 'Advanced';
+
+  @override
+  String get logs => 'Logs';
+
+  @override
+  String get xrayConfig => 'Final Xray config';
+
+  @override
+  String get viewOnly => 'View only';
+
+  @override
+  String get xrayConfigTitle => 'Xray config';
+
+  @override
+  String get noServerSelected => 'No server selected';
+
+  @override
+  String get splitOff => 'Off';
+
+  @override
+  String get splitOffHint => 'All apps via VPN';
+
+  @override
+  String get splitExclude => 'All except selected';
+
+  @override
+  String get splitInclude => 'Only selected';
+
+  @override
+  String get searchApp => 'Search apps';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get emptyText => 'Empty';
+
+  @override
+  String addFailed(String error) {
+    return 'Couldn\'t add: $error';
+  }
+
+  @override
+  String get sourceHint => 'https://… or vless:// / hy2:// / ss://';
+
+  @override
+  String get paste => 'Paste';
+
+  @override
+  String get loading => 'Loading…';
+
+  @override
+  String get deleteSubTitle => 'Delete subscription?';
+
+  @override
+  String deleteSubBody(String name) {
+    return '“$name” and all its servers will be removed from the list.';
+  }
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get noSubs => 'No subscriptions';
+
+  @override
+  String updateFailed(String error) {
+    return 'Couldn\'t update: $error';
+  }
+
+  @override
+  String serversCount(int count) {
+    return '$count servers';
+  }
+
+  @override
+  String updatedAt(String time) {
+    return 'updated $time';
+  }
+
+  @override
+  String everyHours(int hours) {
+    return 'every $hours h';
+  }
+
+  @override
+  String bytesPerSec(String value) {
+    return '$value B/s';
+  }
+
+  @override
+  String kbPerSec(String value) {
+    return '$value KB/s';
+  }
+
+  @override
+  String mbPerSec(String value) {
+    return '$value MB/s';
+  }
+
+  @override
+  String subLeftGb(String value) {
+    return '$value GB left';
+  }
+
+  @override
+  String subUntil(String date) {
+    return 'until $date';
+  }
+
+  @override
+  String get noAnswer => 'no response';
+
+  @override
+  String ms(String value) {
+    return '$value ms';
+  }
+
+  @override
+  String appUpdateAvailable(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String get appUpdateRequired => 'This version is outdated, please update';
+
+  @override
+  String get appUpdateInstall => 'Update';
+
+  @override
+  String get appUpdateLater => 'Later';
+
+  @override
+  String appUpdateDownloading(int percent) {
+    return 'Downloading $percent%';
+  }
+
+  @override
+  String get appUpdateFailed => 'Couldn\'t download the update';
+
+  @override
+  String get appUpdateBadFile => 'The update file is corrupted, try again';
+
+  @override
+  String get appUpdateCheck => 'Check for updates';
+
+  @override
+  String get appUpdateLatest => 'You have the latest version';
+
+  @override
+  String get appUpdateAllowInstall =>
+      'Allow installs from Lazeyka, then tap Update again';
+
+  @override
+  String get appUpdateCheckFailed => 'Couldn\'t check for updates';
+
+  @override
+  String get appUpdateCancelled => 'Installation cancelled';
+
+  @override
+  String get scanQr => 'Scan QR code';
+
+  @override
+  String get scanQrFailed => 'Couldn\'t open the QR scanner';
+
+  @override
+  String get appUpdateAllowInstallTv =>
+      'Turn on Lazeyka in the \"Install unknown apps\" list. Android will close Lazeyka: open it again and press Update';
+
+  @override
+  String get tvSettingsHint => 'Other settings are in Lazeyka on your phone';
+
+  @override
+  String get tvNoServersHint =>
+      'Add a subscription link. You can dictate it with the remote\'s voice button';
+
+  @override
+  String get tvPageTitle => 'Subscription for Lazeyka on your TV';
+
+  @override
+  String get tvPageField => 'Subscription link';
+
+  @override
+  String get tvPageSend => 'Send';
+
+  @override
+  String get tvPageDone => 'Done';
+
+  @override
+  String get tvPageDoneHint =>
+      'The subscription is on your TV. You can close this page.';
+
+  @override
+  String get tvPageWrongKey =>
+      'This link has expired. Scan the QR code on the TV again.';
+
+  @override
+  String get tvImportTitle => 'Add a subscription from your phone';
+
+  @override
+  String get tvImportStep1 => 'Point your phone\'s camera at the QR code';
+
+  @override
+  String get tvImportStep2 => 'Paste the subscription link and tap Send';
+
+  @override
+  String get tvImportStep3 =>
+      'Or in Lazeyka on your phone: subscription → ⋮ → Send to TV';
+
+  @override
+  String get tvImportNote =>
+      'The phone and the TV must be on the same Wi-Fi. The link travels over your home network unencrypted.';
+
+  @override
+  String get tvImportManual => 'Type it in';
+
+  @override
+  String get tvImportNoNetwork =>
+      'The TV isn\'t on a home network. Connect Wi-Fi or a cable.';
+
+  @override
+  String get tvImportExpired => 'The code has expired';
+
+  @override
+  String get tvImportRestart => 'Show a new code';
+
+  @override
+  String get sendToTv => 'Send to TV';
+
+  @override
+  String get sentToTv => 'Subscription sent to the TV';
+
+  @override
+  String get notTvQr => 'This isn\'t a QR code from Lazeyka on a TV';
+
+  @override
+  String get netWhitelistNotif => 'Whitelists are on';
+
+  @override
+  String get trayOpen => 'Open Lazeyka';
+
+  @override
+  String get getSubInBot => 'Get a subscription in the bot';
+
+  @override
+  String get trayQuit => 'Quit';
+
+  @override
+  String get autostart => 'Start with Windows';
+
+  @override
+  String get autostartHint =>
+      'Lazeyka waits in the tray and doesn\'t turn the VPN on by itself';
+
+  @override
+  String sendToTvFailed(String error) {
+    return 'Couldn\'t send: $error';
+  }
+}

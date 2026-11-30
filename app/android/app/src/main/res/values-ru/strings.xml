@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Лазейка</string>
+    <string name="vpn_channel">VPN-подключение</string>
+    <string name="vpn_on">VPN включён</string>
+    <string name="vpn_stop">Отключить</string>
+    <string name="vpn_blocked">Интернет заблокирован: VPN отключился</string>
+    <string name="tile_connecting">Подключение…</string>
+    <string name="tile_blocked">Интернет заблокирован</string>
+</resources>

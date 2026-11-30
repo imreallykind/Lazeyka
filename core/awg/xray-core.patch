@@ -1,0 +1,89 @@
+diff -ru a/infra/conf/wireguard.go b/infra/conf/wireguard.go
+--- a/infra/conf/wireguard.go	2026-11-13 12:17:32
++++ b/infra/conf/wireguard.go	2026-11-13 12:17:32
+@@ -66,8 +66,57 @@
+ 	MTU         int32                  `json:"mtu"`
+ 	Reserved    []byte                 `json:"reserved"`
+ 	DNS         []string               `json:"remoteDNS"`
++
++	// AmneziaWG obfuscation (Lazeyka patch: the core runs amneziawg-go in place of
++	// wireguard-go). All empty means plain WireGuard.
++	Jc   int    `json:"jc"`
++	Jmin int    `json:"jmin"`
++	Jmax int    `json:"jmax"`
++	S1   int    `json:"s1"`
++	S2   int    `json:"s2"`
++	S3   int    `json:"s3"`
++	S4   int    `json:"s4"`
++	H1   string `json:"h1"`
++	H2   string `json:"h2"`
++	H3   string `json:"h3"`
++	H4   string `json:"h4"`
++	I1   string `json:"i1"`
++	I2   string `json:"i2"`
++	I3   string `json:"i3"`
++	I4   string `json:"i4"`
++	I5   string `json:"i5"`
+ }
+ 
++// amneziaIPC is the obfuscation part of the device's UAPI config, one "key=value" per line, each
++// line led by "\n". The client writes the secret key as "private_key=<key>\n", so these lines
++// follow it there with no change to the proto config.
++func (c *WireGuardConfig) amneziaIPC() (string, error) {
++	var b strings.Builder
++	for _, kv := range []struct {
++		k string
++		v int
++	}{{"jc", c.Jc}, {"jmin", c.Jmin}, {"jmax", c.Jmax}, {"s1", c.S1}, {"s2", c.S2}, {"s3", c.S3}, {"s4", c.S4}} {
++		if kv.v < 0 {
++			return "", errors.New("AmneziaWG ", kv.k, " must not be negative")
++		}
++		if kv.v > 0 {
++			b.WriteString("\n" + kv.k + "=" + strconv.Itoa(kv.v))
++		}
++	}
++	for _, kv := range []struct{ k, v string }{
++		{"h1", c.H1}, {"h2", c.H2}, {"h3", c.H3}, {"h4", c.H4},
++		{"i1", c.I1}, {"i2", c.I2}, {"i3", c.I3}, {"i4", c.I4}, {"i5", c.I5},
++	} {
++		if strings.ContainsAny(kv.v, "\n\r") {
++			return "", errors.New("AmneziaWG ", kv.k, " must be one line")
++		}
++		if kv.v != "" {
++			b.WriteString("\n" + kv.k + "=" + kv.v)
++		}
++	}
++	return b.String(), nil
++}
++
+ func (c *WireGuardConfig) Build() (proto.Message, error) {
+ 	config := new(wireguard.DeviceConfig)
+ 
+@@ -75,6 +124,13 @@
+ 	config.SecretKey, err = ParseWireGuardKey(c.SecretKey)
+ 	if err != nil {
+ 		return nil, errors.New("invalid WireGuard secret key: %w", err)
++	}
++	if c.IsClient {
++		awg, err := c.amneziaIPC()
++		if err != nil {
++			return nil, err
++		}
++		config.SecretKey += awg
+ 	}
+ 
+ 	if c.Address == nil {
+diff -ru a/proxy/wireguard/bind.go b/proxy/wireguard/bind.go
+--- a/proxy/wireguard/bind.go	2026-11-13 12:17:32
++++ b/proxy/wireguard/bind.go	2026-11-13 12:17:32
+@@ -70,7 +70,9 @@
+ 					errors.LogErrorInner(context.Background(), err, "bind recv err")
+ 					continue
+ 				}
+-				if n > 3 {
++				// WARP's "reserved" bytes only (as on Send): AmneziaWG uses all four
++				// header bytes as the message type (H1-H4). Lazeyka patch.
++				if n > 3 && len(b.reserved) == 3 {
+ 					bufs[0][1] = 0
+ 					bufs[0][2] = 0
+ 					bufs[0][3] = 0

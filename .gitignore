@@ -1,0 +1,27 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+app/android/.gradle/
+app/android/local.properties
+app/android/app/libs/*.aar
+app/apple/LibXray.xcframework/
+app/android/key.properties
+*.jks
+
+# Go core build output
+core/out/
+/build/
+installer/windows/Output/
+installer/macos/Output/
+
+# Secrets
+.env
+*.ovpn

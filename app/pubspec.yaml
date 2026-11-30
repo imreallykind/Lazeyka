@@ -1,0 +1,31 @@
+name: lazeyka
+description: "Lazeyka VPN client"
+publish_to: 'none'
+version: 2.1.1+23
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  crypto: ^3.0.8
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  qr_flutter: ^4.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    # Trimmed geo files from geohost (:2097); refreshed at runtime, see lib/core/geo.dart
+    - assets/geo/
+    # Windows tray icons (tool/render_brand.dart)
+    - assets/tray/
