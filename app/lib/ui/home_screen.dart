@@ -21,7 +21,18 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Explicitly toggled subscription spoilers (when there are multiple subs).
+  final Map<String, bool> _subExpanded = {};
+
   AppState get app => widget.app;
+
+  bool _isSubExpanded(Subscription sub) {
+    final manual = _subExpanded[sub.id];
+    if (manual != null) return manual;
+    final selKey = app.selection?.serverKey;
+    if (selKey != null && selKey.startsWith('${sub.id}/')) return true;
+    return app.subs.isNotEmpty && app.subs.first.id == sub.id;
+  }
 
   Future<void> _refresh() async {
     final failed = await app.refreshAll();
@@ -198,21 +209,36 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        for (final sub in app.subs) ...[
+        for (final sub in app.subs)
           if (multipleSubs)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-              child: Text(sub.displayTitle, style: theme.textTheme.labelLarge),
-            ),
-          for (final server in app.orderedServers(
-            app.servers.where((s) => s.subscriptionId == sub.id).toList(),
-          ))
-            _InboundCard(
-              key: ValueKey(server.key),
-              app: app,
-              server: server,
-            ),
-        ],
+            _SubscriptionSpoiler(
+              key: ValueKey('sub:${sub.id}'),
+              title: sub.displayTitle,
+              count: app.servers
+                  .where((s) => s.subscriptionId == sub.id)
+                  .length,
+              expanded: _isSubExpanded(sub),
+              onChanged: (v) => setState(() => _subExpanded[sub.id] = v),
+              children: [
+                for (final server in app.orderedServers(
+                  app.servers.where((s) => s.subscriptionId == sub.id).toList(),
+                ))
+                  _InboundCard(
+                    key: ValueKey(server.key),
+                    app: app,
+                    server: server,
+                  ),
+              ],
+            )
+          else
+            for (final server in app.orderedServers(
+              app.servers.where((s) => s.subscriptionId == sub.id).toList(),
+            ))
+              _InboundCard(
+                key: ValueKey(server.key),
+                app: app,
+                server: server,
+              ),
       ],
     );
   }
@@ -469,6 +495,60 @@ class StatusLine extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _SubscriptionSpoiler extends StatelessWidget {
+  const _SubscriptionSpoiler({
+    super.key,
+    required this.title,
+    required this.count,
+    required this.expanded,
+    required this.onChanged,
+    required this.children,
+  });
+
+  final String title;
+  final int count;
+  final bool expanded;
+  final ValueChanged<bool> onChanged;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Theme(
+      data: theme.copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        initiallyExpanded: expanded,
+        onExpansionChanged: onChanged,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        childrenPadding: const EdgeInsets.only(bottom: 4),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        children: children,
+      ),
     );
   }
 }

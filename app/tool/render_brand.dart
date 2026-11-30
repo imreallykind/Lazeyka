@@ -200,6 +200,21 @@ void main() {
       await write('assets/tray/${e.key}.ico', buildIco(tray));
     }
 
+    // macOS AppIcon.appiconset (Apple HIG: ~9% transparent margin so the squircle matches Dock size).
+    for (final s in [16, 32, 64, 128, 256, 512, 1024]) {
+      await write(
+        'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_$s.png',
+        await render(s, s, (c) {
+          final pad = s <= 32 ? 0.0 : s * 0.09;
+          final inner = s - pad * 2;
+          c.save();
+          c.translate(pad, pad);
+          paintMark(c, inner, small: s <= 32);
+          c.restore();
+        }),
+      );
+    }
+
     // Inno Setup "modern" wizard images, 100% and 200%.
     for (final (scale, suffix) in [(1, ''), (2, '@2x')]) {
       await write(
