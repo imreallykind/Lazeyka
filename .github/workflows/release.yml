@@ -225,7 +225,11 @@ jobs:
             VERSION="$(sed -nE 's/^version: ([^+[:space:]]+).*/\1/p' app/pubspec.yaml | head -1)"
             TAG="v${VERSION}"
           fi
-          gh release create "$TAG" dist/* \
-            --title "Lazeyka ${TAG}" \
-            --generate-notes \
-            --latest
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "Lazeyka ${TAG}" \
+              --generate-notes \
+              --latest
+          fi
