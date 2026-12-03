@@ -39,9 +39,14 @@ class ConnectionController extends ChangeNotifier {
   NetState? netState;
   bool netChecking = false;
 
-  /// True once "Check all" has been triggered: fast inbounds bubble to the top live.
-  bool sortByPing = false;
+  /// Subscriptions whose inbounds are live-sorted by ping.
+  final Set<String> _sortedSubs = {};
+  final Set<String> _pingingSubs = {};
   bool pingingAll = false;
+
+  bool get sortByPing => _sortedSubs.isNotEmpty;
+
+  bool isPingingSubscription(String subId) => _pingingSubs.contains(subId);
 
   StreamSubscription<VpnStatus>? _statusSub;
   StreamSubscription<String>? _netSub;
@@ -186,12 +191,13 @@ class ConnectionController extends ChangeNotifier {
     }
   }
 
-  /// Orders [list] live by ping when [sortByPing] is enabled:
+  /// Orders [list] live by ping when sorted:
   /// 1) Alive inbounds sorted ascending by delay (fastest on top)
   /// 2) Not yet checked / currently pinging (original order)
   /// 3) Failed / no response (original order at the bottom)
-  List<Server> orderedServers(List<Server> list) {
-    if (!sortByPing) return list;
+  List<Server> orderedServers(List<Server> list, {String? subId}) {
+    final shouldSort = subId != null ? _sortedSubs.contains(subId) : sortByPing;
+    if (!shouldSort) return list;
     final indexed = list.indexed.toList();
     indexed.sort((a, b) {
       final ra = pingOf(a.$2, a.$2.inbound);
@@ -208,14 +214,45 @@ class ConnectionController extends ChangeNotifier {
     return [for (final e in indexed) e.$2];
   }
 
-  /// Pings every inbound in batches of [Vpn.pingBatchSize], sorting live after each batch.
+  /// Pings every inbound across all subscriptions in batches, sorting live after each batch.
   Future<void> pingAll() async {
     if (pingingAll) return;
     final list = List<Server>.from(subs.servers);
     if (list.isEmpty) return;
 
     pingingAll = true;
-    sortByPing = true;
+    for (final s in subs.subs) {
+      _sortedSubs.add(s.id);
+      _pingingSubs.add(s.id);
+    }
+    try {
+      await _pingList(list);
+    } finally {
+      for (final s in subs.subs) {
+        _pingingSubs.remove(s.id);
+      }
+      pingingAll = false;
+      notifyListeners();
+    }
+  }
+
+  /// Pings and live-sorts only the inbounds of a single subscription [subId].
+  Future<void> pingSubscription(String subId) async {
+    if (pingingAll || _pingingSubs.contains(subId)) return;
+    final list = subs.servers.where((s) => s.subscriptionId == subId).toList();
+    if (list.isEmpty) return;
+
+    _sortedSubs.add(subId);
+    _pingingSubs.add(subId);
+    try {
+      await _pingList(list);
+    } finally {
+      _pingingSubs.remove(subId);
+      notifyListeners();
+    }
+  }
+
+  Future<void> _pingList(List<Server> list) async {
     for (final s in list) {
       _pinging.add(s.key);
       for (final i in s.inbounds) {
@@ -253,8 +290,6 @@ class ConnectionController extends ChangeNotifier {
       for (final s in list) {
         _pinging.remove(s.key);
       }
-      pingingAll = false;
-      notifyListeners();
     }
   }
 

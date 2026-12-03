@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'vpn.dart';
 
 /// Keep in sync with pubspec.yaml `version`.
-const appVersion = '2.1.3';
+const appVersion = '2.1.4';
 
 /// A newer build from the version manifest (MVP-TZ UPD-1).
 class AppUpdate {

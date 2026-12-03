@@ -213,10 +213,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   PingResult? pingOf(Server server, Inbound inbound) =>
       connection.pingOf(server, inbound);
   bool isPinging(Server server) => connection.isPinging(server);
+  bool isPingingSubscription(String subId) =>
+      connection.isPingingSubscription(subId);
   int? bestDelay(Server server) => connection.bestDelay(server);
-  List<Server> orderedServers(List<Server> list) =>
-      connection.orderedServers(list);
+  List<Server> orderedServers(List<Server> list, {String? subId}) =>
+      connection.orderedServers(list, subId: subId);
   Future<void> pingServer(Server server) => connection.pingServer(server);
+  Future<void> pingSubscription(String subId) =>
+      connection.pingSubscription(subId);
   Future<void> pingAll() => connection.pingAll();
   Future<void> toggle() => connection.toggle();
   Future<void> connect() => connection.connect();

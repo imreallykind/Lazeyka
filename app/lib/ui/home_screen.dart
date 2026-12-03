@@ -218,10 +218,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   .where((s) => s.subscriptionId == sub.id)
                   .length,
               expanded: _isSubExpanded(sub),
+              pinging: app.isPingingSubscription(sub.id),
+              onPing: () => app.pingSubscription(sub.id),
               onChanged: (v) => setState(() => _subExpanded[sub.id] = v),
               children: [
                 for (final server in app.orderedServers(
                   app.servers.where((s) => s.subscriptionId == sub.id).toList(),
+                  subId: sub.id,
                 ))
                   _InboundCard(
                     key: ValueKey(server.key),
@@ -233,6 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
           else
             for (final server in app.orderedServers(
               app.servers.where((s) => s.subscriptionId == sub.id).toList(),
+              subId: sub.id,
             ))
               _InboundCard(
                 key: ValueKey(server.key),
@@ -505,6 +509,8 @@ class _SubscriptionSpoiler extends StatelessWidget {
     required this.title,
     required this.count,
     required this.expanded,
+    required this.pinging,
+    required this.onPing,
     required this.onChanged,
     required this.children,
   });
@@ -512,6 +518,8 @@ class _SubscriptionSpoiler extends StatelessWidget {
   final String title;
   final int count;
   final bool expanded;
+  final bool pinging;
+  final VoidCallback onPing;
   final ValueChanged<bool> onChanged;
   final List<Widget> children;
 
@@ -545,6 +553,22 @@ class _SubscriptionSpoiler extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(width: 4),
+            pinging
+                ? const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    tooltip: context.t.check,
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 20,
+                    onPressed: onPing,
+                    icon: const Icon(Icons.speed),
+                  ),
           ],
         ),
         children: children,
