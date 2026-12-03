@@ -19,7 +19,6 @@ class SettingsScreen extends StatelessWidget {
           .push(MaterialPageRoute<void>(builder: (_) => screen));
 
   Future<void> _checkUpdate(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final t = context.t;
     String text;
     try {
@@ -30,7 +29,15 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {
       text = t.appUpdateCheckFailed;
     }
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    app.showNotice(text);
+  }
+
+  Future<void> _shareLogs(BuildContext context) async {
+    final t = context.t;
+    await Vpn.share(await app.collectLogs());
+    if (Vpn.isDesktop && context.mounted) {
+      app.showNotice(t.logsSaved);
+    }
   }
 
   @override
@@ -59,7 +66,11 @@ class SettingsScreen extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.lan_outlined),
                 title: Text(t.connectionMethod),
-                subtitle: Text(app.systemProxy ? t.systemProxyHint : t.tunHint),
+                subtitle: Text(
+                  app.systemProxy
+                      ? t.systemProxyHint
+                      : (Vpn.isMacOS ? t.tunHintMac : t.tunHint),
+                ),
                 trailing: SegmentedButton<bool>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(
@@ -78,18 +89,28 @@ class SettingsScreen extends StatelessWidget {
                 secondary: const Icon(Icons.power_settings_new),
                 value: app.autostart,
                 onChanged: app.setAutostart,
-                title: Text(t.autostart),
-                subtitle: Text(t.autostartHint),
+                title: Text(Vpn.isMacOS ? t.autostartMac : t.autostart),
+                subtitle: Text(
+                  Vpn.isMacOS ? t.autostartHintMac : t.autostartHint,
+                ),
               ),
             if (Vpn.isAndroid || Vpn.isWindows)
               ListTile(
                 leading: const Icon(Icons.apps),
                 title: Text(t.splitTunneling),
-                subtitle: Text(switch (app.splitMode) {
-                  SplitMode.off => t.splitOffShort,
-                  SplitMode.exclude => t.splitExcludeCount(app.splitApps.length),
-                  SplitMode.include => t.splitIncludeCount(app.splitApps.length),
-                }),
+                subtitle: Text(
+                  app.splitMode == SplitMode.off || app.splitApps.isEmpty
+                      ? t.splitOffShort
+                      : switch (app.splitMode) {
+                          SplitMode.off => t.splitOffShort,
+                          SplitMode.exclude => t.splitExcludeCount(
+                            app.splitApps.length,
+                          ),
+                          SplitMode.include => t.splitIncludeCount(
+                            app.splitApps.length,
+                          ),
+                        },
+                ),
                 onTap: () => _open(context, SplitScreen(app: app)),
               ),
             const Divider(),
@@ -168,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
               leading: const Icon(Icons.bug_report_outlined),
               title: Text(t.sendLogs),
               subtitle: Text(t.sendLogsHint),
-              onTap: () async => Vpn.share(await app.collectLogs()),
+              onTap: () => _shareLogs(context),
             ),
             ListTile(
               leading: const Icon(Icons.info_outline),
@@ -185,7 +206,7 @@ class SettingsScreen extends StatelessWidget {
                   title: Text(t.logs),
                   onTap: () => _open(
                     context,
-                    _TextScreen(title: t.logs, load: app.collectLogs),
+                    _TextScreen(app: app, title: t.logs, load: app.collectLogs),
                   ),
                 ),
                 ListTile(
@@ -194,6 +215,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _open(
                     context,
                     _TextScreen(
+                      app: app,
                       title: t.xrayConfigTitle,
                       load: () async =>
                           app.currentConfigPreview() ?? t.noServerSelected,
@@ -209,7 +231,7 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Per-app split tunneling (Android).
+/// Per-app split tunneling (Android & Windows).
 class SplitScreen extends StatefulWidget {
   const SplitScreen({super.key, required this.app});
 
@@ -221,20 +243,54 @@ class SplitScreen extends StatefulWidget {
 
 class _SplitScreenState extends State<SplitScreen> {
   List<InstalledApp>? _apps;
+  bool _loading = false;
   String _query = '';
 
   @override
   void initState() {
     super.initState();
-    Vpn.apps().then((a) => mounted ? setState(() => _apps = a) : null);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    widget.app.flushReconnect();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    final list = await Vpn.apps();
+    if (mounted) {
+      setState(() {
+        _apps = list;
+        _loading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
     final t = context.t;
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.splitTunneling)),
+      appBar: AppBar(
+        title: Text(t.splitTunneling),
+        actions: [
+          if (Vpn.isWindows)
+            IconButton(
+              tooltip: t.update,
+              onPressed: _loading ? null : _reload,
+              icon: _loading
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+            ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {
@@ -250,7 +306,8 @@ class _SplitScreenState extends State<SplitScreen> {
                   .where(
                     (a) =>
                         _query.isEmpty ||
-                        a.label.toLowerCase().contains(_query),
+                        a.label.toLowerCase().contains(_query) ||
+                        a.package.toLowerCase().contains(_query),
                   )
                   .toList()
                 // Checked apps first.
@@ -285,6 +342,42 @@ class _SplitScreenState extends State<SplitScreen> {
                 ),
               ),
               if (app.splitMode != SplitMode.off) ...[
+                if (Vpn.isWindows)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.splitWindowsHint,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (app.splitApps.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        t.splitSelectAtLeastOne,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: TextField(
@@ -304,12 +397,14 @@ class _SplitScreenState extends State<SplitScreen> {
                           itemCount: apps.length,
                           itemBuilder: (context, i) => CheckboxListTile(
                             value: app.splitApps.contains(apps[i].package),
-                            onChanged: (_) =>
-                                app.toggleSplitApp(apps[i].package),
+                            onChanged: (_) => app.toggleSplitApp(
+                              apps[i].package,
+                              immediate: false,
+                            ),
                             title: Text(apps[i].label),
                             subtitle: Text(
                               apps[i].package,
-                              style: Theme.of(context).textTheme.bodySmall,
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
                         ),
@@ -324,13 +419,19 @@ class _SplitScreenState extends State<SplitScreen> {
 }
 
 class _TextScreen extends StatelessWidget {
-  const _TextScreen({required this.title, required this.load});
+  const _TextScreen({
+    required this.app,
+    required this.title,
+    required this.load,
+  });
 
+  final AppState app;
   final String title;
   final Future<String> Function() load;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     return FutureBuilder<String>(
       future: load(),
       builder: (context, snap) {
@@ -340,13 +441,21 @@ class _TextScreen extends StatelessWidget {
             title: Text(title),
             actions: [
               IconButton(
-                tooltip: context.t.copy,
-                onPressed: () => Clipboard.setData(ClipboardData(text: text)),
+                tooltip: t.copy,
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: text));
+                  if (context.mounted) app.showNotice(t.copied);
+                },
                 icon: const Icon(Icons.copy),
               ),
               IconButton(
-                tooltip: context.t.share,
-                onPressed: () => Vpn.share(text),
+                tooltip: t.share,
+                onPressed: () async {
+                  await Vpn.share(text);
+                  if (Vpn.isDesktop && context.mounted) {
+                    app.showNotice(t.logsSaved);
+                  }
+                },
                 icon: const Icon(Icons.share),
               ),
             ],
@@ -356,7 +465,7 @@ class _TextScreen extends StatelessWidget {
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(12),
                   child: SelectableText(
-                    text.isEmpty ? context.t.emptyText : text,
+                    text.isEmpty ? t.emptyText : text,
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,

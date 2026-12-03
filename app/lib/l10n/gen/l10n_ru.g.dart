@@ -31,10 +31,16 @@ class LRu extends L {
 
   @override
   String get noServersHint =>
-      'Добавьте ссылку подписки или ключ vless:// / hy2://';
+      'Добавьте ссылку подписки, ключ (vless://, hy2://, vpn://) или JSON';
 
   @override
   String get addSubscription => 'Добавить подписку';
+
+  @override
+  String get subAdded => 'Источник добавлен';
+
+  @override
+  String get subUpdated => 'Подписка обновлена';
 
   @override
   String get setupRouting => 'Настроить маршрутизацию';
@@ -59,7 +65,7 @@ class LRu extends L {
       'Оператор пропускает только разрешённые сайты. VPN-серверы за рубежом сейчас недоступны — подключитесь к Wi-Fi.';
 
   @override
-  String get netUnknown => 'Не удалось определить';
+  String get netUnknown => 'Не удалось определить сеть';
 
   @override
   String get netUnknownHint =>
@@ -93,6 +99,9 @@ class LRu extends L {
   String get disconnect => 'Отключить';
 
   @override
+  String get cancelConnect => 'Отменить';
+
+  @override
   String get stateDisconnected => 'Отключено';
 
   @override
@@ -121,26 +130,7 @@ class LRu extends L {
   String get auto => 'Авто';
 
   @override
-  String autoWith(String name) {
-    return 'Авто · $name';
-  }
-
-  @override
-  String inboundsCount(int count) {
-    return '$count инб.';
-  }
-
-  @override
   String get check => 'Проверить';
-
-  @override
-  String get collapse => 'Свернуть';
-
-  @override
-  String get inbounds => 'Инбаунды';
-
-  @override
-  String get autoInboundHint => 'инбаунд с лучшим пингом';
 
   @override
   String get serverNotResponding =>
@@ -166,6 +156,16 @@ class LRu extends L {
 
   @override
   String get errNoServersInLink => 'в ссылке нет поддерживаемых серверов';
+
+  @override
+  String get errMacAdminCancelled => 'ввод пароля администратора отменён';
+
+  @override
+  String get errMacCoreMissing =>
+      'ядро Лазейки не найдено — переустановите приложение';
+
+  @override
+  String get errMacCoreStart => 'не удалось запустить ядро Лазейки';
 
   @override
   String get keyName => 'Ключ';
@@ -256,7 +256,12 @@ class LRu extends L {
 
   @override
   String get fineTuningHint =>
-      'Сервисы, свои сайты, реклама, правила для России';
+      'Сервисы, свои сайты, реклама и системные правила';
+
+  @override
+  String fineTuningActive(int count) {
+    return 'Активные правки: $count';
+  }
 
   @override
   String get rules => 'Правила';
@@ -269,25 +274,33 @@ class LRu extends L {
       'Заблокированное — через VPN, сайты «только из РФ» (банки, Госуслуги) — напрямую';
 
   @override
+  String get countryRulesOffInAll => 'Отключено в режиме «Всё через VPN»';
+
+  @override
   String get blockAds => 'Блокировать рекламу';
 
   @override
-  String get bypassBittorrent => 'BitTorrent напрямую';
+  String get blockAdsHint => 'Рекламные домены и трекеры блокируются';
 
   @override
-  String get blockQuic => 'Блокировать UDP 443 (QUIC)';
+  String get bypassBittorrent => 'Торренты напрямую';
 
   @override
-  String get directLanIp => 'Локальные IP напрямую';
+  String get bypassBittorrentHint =>
+      'BitTorrent идёт мимо VPN на полной скорости';
 
   @override
-  String get directLanDomains => 'Локальные домены напрямую';
+  String get blockQuic => 'Блокировать QUIC (UDP 443)';
 
   @override
-  String get bypassRuDomains => 'Российские домены напрямую';
+  String get blockQuicHint =>
+      'Ускоряет открытие YouTube и сайтов на некоторых сетях';
 
   @override
-  String get bypassRuIp => 'Российские IP напрямую';
+  String get directLan => 'Локальная сеть напрямую';
+
+  @override
+  String get directLanHint => 'Роутер, принтеры и домашние устройства';
 
   @override
   String get services => 'Сервисы';
@@ -319,20 +332,43 @@ class LRu extends L {
   String get update => 'Обновить';
 
   @override
-  String get resetRouting => 'Сбросить к настройкам подписки';
+  String get resetRouting => 'Сбросить настройки маршрутизации';
 
   @override
   String get resetRoutingTitle => 'Сбросить настройки?';
 
   @override
   String get resetRoutingBody =>
-      'Ваши сервисы и «Мои сайты» будут удалены, режим вернётся к режиму подписки.';
+      'Режим, тумблеры правил, сервисы и «Мои сайты» вернутся к значениям по умолчанию.';
 
   @override
   String get cancel => 'Отмена';
 
   @override
   String get reset => 'Сбросить';
+
+  @override
+  String get save => 'Сохранить';
+
+  @override
+  String get undo => 'Отменить';
+
+  @override
+  String get rename => 'Переименовать';
+
+  @override
+  String get renameSubTitle => 'Название';
+
+  @override
+  String siteRemoved(String site) {
+    return 'Сайт $site удалён';
+  }
+
+  @override
+  String get routeToVpn => 'Пускать через VPN';
+
+  @override
+  String get routeDirect => 'Пускать напрямую';
 
   @override
   String get directShort => 'Прямо';
@@ -383,6 +419,10 @@ class LRu extends L {
   String get tunHint => 'TUN: весь трафик компьютера';
 
   @override
+  String get tunHintMac =>
+      'TUN: весь трафик Mac (спросит пароль администратора)';
+
+  @override
   String get proxy => 'Прокси';
 
   @override
@@ -400,6 +440,13 @@ class LRu extends L {
   String splitIncludeCount(int count) {
     return 'только выбранные ($count)';
   }
+
+  @override
+  String get splitWindowsHint =>
+      'Показаны запущенные программы. Откройте нужную программу и обновите список';
+
+  @override
+  String get splitSelectAtLeastOne => 'Выберите хотя бы одно приложение';
 
   @override
   String get killSwitchHintProxy => 'Недоступен в режиме системного прокси';
@@ -432,6 +479,12 @@ class LRu extends L {
 
   @override
   String get sendLogsHint => 'Ключи и адреса подписок скрыты';
+
+  @override
+  String get logsSaved => 'Логи сохранены в файл';
+
+  @override
+  String get copied => 'Скопировано в буфер обмена';
 
   @override
   String get version => 'Версия';
@@ -484,7 +537,8 @@ class LRu extends L {
   }
 
   @override
-  String get sourceHint => 'https://… или vless:// / hy2:// / ss://';
+  String get sourceHint =>
+      'https://…, ключ vless:// / hy2:// / vpn:// или JSON';
 
   @override
   String get paste => 'Вставить';
@@ -602,6 +656,10 @@ class LRu extends L {
   String get appUpdateCancelled => 'Установка отменена';
 
   @override
+  String get appUpdateMacOpened =>
+      'Образ открыт в Finder — перетащите Лазейку в «Программы»';
+
+  @override
   String get scanQr => 'Сканировать QR-код';
 
   @override
@@ -612,11 +670,8 @@ class LRu extends L {
       'Включите Лазейку в открывшемся списке «Установка неизвестных приложений». Android закроет Лазейку — откройте её снова и нажмите «Обновить»';
 
   @override
-  String get tvSettingsHint => 'Остальные настройки — в Лазейке на телефоне';
-
-  @override
-  String get tvNoServersHint =>
-      'Добавьте ссылку подписки. Её можно надиктовать голосом с пульта';
+  String get tvSettingsHint =>
+      'Тонкая настройка сайтов и правил — только на телефоне и компьютере';
 
   @override
   String get tvPageTitle => 'Подписка для Лазейки на телевизоре';
@@ -694,6 +749,13 @@ class LRu extends L {
 
   @override
   String get autostartHint => 'Лазейка ждёт в трее, VPN сама не включает';
+
+  @override
+  String get autostartMac => 'Запускать при входе в систему';
+
+  @override
+  String get autostartHintMac =>
+      'Лазейка ждёт в строке меню, VPN сама не включает';
 
   @override
   String sendToTvFailed(String error) {

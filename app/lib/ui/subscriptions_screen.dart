@@ -14,6 +14,46 @@ class SubscriptionsScreen extends StatelessWidget {
 
   final AppState app;
 
+  Future<void> _add(BuildContext context) async {
+    final added = await showSourceSheet(context, app.addSource);
+    if (added && context.mounted) app.showNotice(context.t.subAdded);
+  }
+
+  Future<void> _refreshOne(BuildContext context, Subscription sub) async {
+    final t = context.t;
+    final err = await app.refreshOne(sub.id);
+    if (!context.mounted) return;
+    app.showNotice(err == null ? t.subUpdated : t.updateFailed(err));
+  }
+
+  Future<void> _rename(BuildContext context, Subscription sub) async {
+    final controller = TextEditingController(
+      text: sub.customTitle ?? sub.displayTitle,
+    );
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.t.renameSubTitle),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(context.t.save),
+          ),
+        ],
+      ),
+    );
+    if (saved != null) await app.renameSubscription(sub.id, saved);
+  }
+
   Future<void> _confirmDelete(BuildContext context, Subscription sub) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -37,25 +77,22 @@ class SubscriptionsScreen extends StatelessWidget {
 
   /// TV-TZ TV-4: scan the QR on the TV and send this subscription there.
   Future<void> _sendToTv(BuildContext context, Subscription sub) async {
-    final messenger = ScaffoldMessenger.of(context);
     final t = context.t;
-    void show(String text) =>
-        messenger.showSnackBar(SnackBar(content: Text(text)));
     String? code;
     try {
       code = (await Vpn.scanQr())?.trim();
     } catch (_) {
-      return show(t.scanQrFailed);
+      return app.showNotice(t.scanQrFailed);
     }
     if (code == null || code.isEmpty) return;
-    if (!isTvImportUrl(code)) return show(t.notTvQr);
+    if (!isTvImportUrl(code)) return app.showNotice(t.notTvQr);
     String? error;
     try {
       error = await sendToTv(Uri.parse(code), sub.source);
     } catch (e) {
       error = describeError(e);
     }
-    show(error == null ? t.sentToTv : t.sendToTvFailed(error));
+    app.showNotice(error == null ? t.sentToTv : t.sendToTvFailed(error));
   }
 
   @override
@@ -65,7 +102,7 @@ class SubscriptionsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.subscriptions)),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSourceSheet(context, app.addSource),
+        onPressed: () => _add(context),
         icon: const Icon(Icons.add),
         label: Text(t.add),
       ),
@@ -88,24 +125,27 @@ class SubscriptionsScreen extends StatelessWidget {
                             t.serversCount(
                               Server.group(sub, ru: app.ru).length,
                             ),
+                            ?formatSubInfo(sub.info, t),
                             if (sub.updatedAt != null)
                               t.updatedAt(formatTime(sub.updatedAt!)),
                             if (!sub.isLink) t.everyHours(sub.intervalHours),
                           ].join(' · '),
-                    style: sub.lastError != null
+                    style: sub.lastError != null || sub.info?.isDepleted == true
                         ? TextStyle(color: scheme.error)
                         : null,
                   ),
                   trailing: PopupMenuButton<String>(
                     onSelected: (v) {
-                      if (v == 'refresh') app.refreshAll();
+                      if (v == 'refresh') _refreshOne(context, sub);
+                      if (v == 'rename') _rename(context, sub);
                       if (v == 'delete') _confirmDelete(context, sub);
                       if (v == 'tv') _sendToTv(context, sub);
                     },
                     itemBuilder: (_) => [
                       if (!sub.isLink)
                         PopupMenuItem(value: 'refresh', child: Text(t.update)),
-                      if (Vpn.isAndroid)
+                      PopupMenuItem(value: 'rename', child: Text(t.rename)),
+                      if (Vpn.isAndroid && !Vpn.isTv)
                         PopupMenuItem(value: 'tv', child: Text(t.sendToTv)),
                       PopupMenuItem(value: 'delete', child: Text(t.delete)),
                     ],

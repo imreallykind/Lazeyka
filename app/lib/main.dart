@@ -27,7 +27,7 @@ Future<void> main(List<String> args) async {
   final app = AppState(
     systemRu: PlatformDispatcher.instance.locale.languageCode != 'en',
   )..init();
-  if (Vpn.isWindows) WinTray(app).start();
+  if (Vpn.isDesktop) WinTray(app).start();
   runApp(LazeykaApp(app: app));
 }
 
@@ -41,6 +41,7 @@ class LazeykaApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: app,
       builder: (context, _) => MaterialApp(
+        scaffoldMessengerKey: app.messengerKey,
         onGenerateTitle: (context) => context.t.appTitle,
         locale: app.locale,
         supportedLocales: L.supportedLocales,

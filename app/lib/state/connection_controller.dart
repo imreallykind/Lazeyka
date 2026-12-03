@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../core/amneziawg.dart';
 import '../core/app_log.dart';
 import '../core/models.dart';
+import '../core/subscription.dart' show describeError;
 import '../core/vpn.dart';
 import '../core/whitelist.dart';
 import '../core/xray_config.dart';
@@ -90,10 +91,17 @@ class ConnectionController extends ChangeNotifier {
     super.dispose();
   }
 
-  void scheduleReconnect() {
+  void scheduleReconnect({Duration delay = const Duration(milliseconds: 800)}) {
     _reconnect?.cancel();
     if (status.isOn) {
-      _reconnect = Timer(const Duration(milliseconds: 800), () => connect());
+      _reconnect = Timer(delay, () => connect());
+    }
+  }
+
+  void flushReconnect() {
+    if (_reconnect?.isActive == true) {
+      _reconnect?.cancel();
+      if (status.isOn) unawaited(connect());
     }
   }
 
@@ -335,23 +343,31 @@ class ConnectionController extends ChangeNotifier {
       'connect: ${server.name} / ${inbound.name} (${inbound.transport}), mode ${routing.currentMode.id}',
     );
     await _resolveEndpoints([inbound, ..._autoAlternatives(inbound)]);
-    await Vpn.connect(
-      _config(inbound),
-      killSwitch: settings.killSwitch,
-      split: settings.splitMode,
-      splitApps: settings.splitApps.toList(),
-      systemProxy: Vpn.isDesktop && settings.systemProxy,
-      notify: {
-        'label': '${server.flag} ${server.name}',
-        'on': tr.stateConnected,
-        'open': tr.netOpen,
-        'whitelist': tr.netWhitelistNotif,
-        'probe': !Vpn.isTv,
-        'servers': [
-          for (final (h, p) in _probeEndpoints().take(3)) [h, p],
-        ],
-      },
-    );
+    final effectiveSplit = settings.splitApps.isEmpty
+        ? SplitMode.off
+        : settings.splitMode;
+    try {
+      await Vpn.connect(
+        _config(inbound),
+        killSwitch: settings.killSwitch,
+        split: effectiveSplit,
+        splitApps: settings.splitApps.toList(),
+        systemProxy: Vpn.isDesktop && settings.systemProxy,
+        notify: {
+          'label': server.displayLabel,
+          'on': tr.stateConnected,
+          'open': tr.netOpen,
+          'whitelist': tr.netWhitelistNotif,
+          'probe': !Vpn.isTv,
+          'servers': [
+            for (final (h, p) in _probeEndpoints().take(3)) [h, p],
+          ],
+        },
+      );
+    } catch (e) {
+      AppLog.add('connect failed: $e');
+      _onStatus(VpnStatus(VpnState.error, error: describeError(e)));
+    }
   }
 
   String? currentConfigPreview() {
@@ -379,10 +395,16 @@ class ConnectionController extends ChangeNotifier {
     logDir: _logDir,
     inbound: _inboundKind,
     serverHosts: _serverHosts(),
-    bypassProcesses: Vpn.isWindows && settings.splitMode == SplitMode.exclude
+    bypassProcesses:
+        Vpn.isWindows &&
+            settings.splitMode == SplitMode.exclude &&
+            settings.splitApps.isNotEmpty
         ? settings.splitApps.toList()
         : const [],
-    onlyProcesses: Vpn.isWindows && settings.splitMode == SplitMode.include
+    onlyProcesses:
+        Vpn.isWindows &&
+            settings.splitMode == SplitMode.include &&
+            settings.splitApps.isNotEmpty
         ? settings.splitApps.toList()
         : const [],
     alternatives: [

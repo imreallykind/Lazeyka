@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import 'vpn.dart';
 import 'vpn_backend.dart';
+import 'win_shell.dart';
 
 /// macOS platform backend powered by the bundled `lazeyka-core` Go binary.
 ///
@@ -164,7 +165,7 @@ class MacosVpnBackend extends VpnBackend {
     await _ensureToken();
     final bin = _coreBinary;
     if (!File(bin).existsSync()) {
-      throw StateError('lazeyka-core binary not found at $bin');
+      throw FormatException(tr.errMacCoreMissing);
     }
     if (!tun) {
       _proxyProcess = await Process.start(bin, [
@@ -188,12 +189,12 @@ class MacosVpnBackend extends VpnBackend {
         'do shell script "${cmd.replaceAll('"', '\\"')}" with administrator privileges',
       ]);
       if (res.exitCode != 0) {
-        throw StateError('Administrator authorization cancelled');
+        throw FormatException(tr.errMacAdminCancelled);
       }
       _runningAsTun = true;
     }
     if (!await _waitForApi()) {
-      throw StateError('lazeyka-core did not respond on $_apiHost:$_apiPort');
+      throw FormatException(tr.errMacCoreStart);
     }
   }
 
@@ -255,7 +256,7 @@ class MacosVpnBackend extends VpnBackend {
     await _ensureDaemon(tun: !systemProxy);
     final res = await _api('POST', '/connect', body: session);
     if (res == null) {
-      throw StateError('Failed to start VPN core');
+      throw FormatException(tr.errMacCoreStart);
     }
     final s = await currentState();
     _lastStatus = s;
@@ -267,6 +268,12 @@ class MacosVpnBackend extends VpnBackend {
     await _api('POST', '/disconnect');
     _lastStatus = const VpnStatus(VpnState.disconnected);
     _stateController.add(_lastStatus);
+  }
+
+  @override
+  Future<void> shutdown() async {
+    await disconnect();
+    await _stopRunningCore();
   }
 
   @override
@@ -305,7 +312,35 @@ class MacosVpnBackend extends VpnBackend {
   }
 
   @override
-  Future<void> share(String text) => Clipboard.setData(ClipboardData(text: text));
+  Future<void> share(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    final downloads = Directory('$_home/Downloads');
+    final dir = await downloads.exists() ? downloads : Directory(appSupportDir);
+    await dir.create(recursive: true);
+    final file = File('${dir.path}/lazeyka-logs.txt');
+    await file.writeAsString(text, flush: true);
+    await Process.run('open', ['-R', file.path]);
+  }
+
+  @override
+  Future<String?> takeDeeplink() async {
+    final fromArgs = Vpn.launchArgs
+        .map(Vpn.deeplinkUrl)
+        .whereType<String>()
+        .firstOrNull;
+    Vpn.launchArgs = const [];
+    if (fromArgs != null) return fromArgs;
+    final fromShell = await WinShell.takeDeeplink().catchError((_) => null);
+    return fromShell == null ? null : Vpn.deeplinkUrl(fromShell);
+  }
+
+  @override
+  void onDeeplink(void Function(String url) handler) {
+    WinShell.onDeeplink((link) {
+      final url = Vpn.deeplinkUrl(link);
+      if (url != null) handler(url);
+    });
+  }
 
   @override
   Future<String> updateTarget() async {
@@ -421,6 +456,7 @@ class MacosVpnBackend extends VpnBackend {
   <key>ProgramArguments</key>
   <array>
     <string>$exe</string>
+    <string>--autostart</string>
   </array>
   <key>RunAtLoad</key>
   <true/>

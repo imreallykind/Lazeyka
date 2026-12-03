@@ -136,7 +136,7 @@ abstract class L {
   /// No description provided for @noServersHint.
   ///
   /// In ru, this message translates to:
-  /// **'Добавьте ссылку подписки или ключ vless:// / hy2://'**
+  /// **'Добавьте ссылку подписки, ключ (vless://, hy2://, vpn://) или JSON'**
   String get noServersHint;
 
   /// No description provided for @addSubscription.
@@ -144,6 +144,18 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Добавить подписку'**
   String get addSubscription;
+
+  /// No description provided for @subAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник добавлен'**
+  String get subAdded;
+
+  /// No description provided for @subUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка обновлена'**
+  String get subUpdated;
 
   /// No description provided for @setupRouting.
   ///
@@ -190,7 +202,7 @@ abstract class L {
   /// No description provided for @netUnknown.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось определить'**
+  /// **'Не удалось определить сеть'**
   String get netUnknown;
 
   /// No description provided for @netUnknownHint.
@@ -253,6 +265,12 @@ abstract class L {
   /// **'Отключить'**
   String get disconnect;
 
+  /// No description provided for @cancelConnect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить'**
+  String get cancelConnect;
+
   /// No description provided for @stateDisconnected.
   ///
   /// In ru, this message translates to:
@@ -301,41 +319,11 @@ abstract class L {
   /// **'Авто'**
   String get auto;
 
-  /// No description provided for @autoWith.
-  ///
-  /// In ru, this message translates to:
-  /// **'Авто · {name}'**
-  String autoWith(String name);
-
-  /// No description provided for @inboundsCount.
-  ///
-  /// In ru, this message translates to:
-  /// **'{count} инб.'**
-  String inboundsCount(int count);
-
   /// No description provided for @check.
   ///
   /// In ru, this message translates to:
   /// **'Проверить'**
   String get check;
-
-  /// No description provided for @collapse.
-  ///
-  /// In ru, this message translates to:
-  /// **'Свернуть'**
-  String get collapse;
-
-  /// No description provided for @inbounds.
-  ///
-  /// In ru, this message translates to:
-  /// **'Инбаунды'**
-  String get inbounds;
-
-  /// No description provided for @autoInboundHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'инбаунд с лучшим пингом'**
-  String get autoInboundHint;
 
   /// No description provided for @serverNotResponding.
   ///
@@ -378,6 +366,24 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'в ссылке нет поддерживаемых серверов'**
   String get errNoServersInLink;
+
+  /// No description provided for @errMacAdminCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'ввод пароля администратора отменён'**
+  String get errMacAdminCancelled;
+
+  /// No description provided for @errMacCoreMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'ядро Лазейки не найдено — переустановите приложение'**
+  String get errMacCoreMissing;
+
+  /// No description provided for @errMacCoreStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'не удалось запустить ядро Лазейки'**
+  String get errMacCoreStart;
 
   /// No description provided for @keyName.
   ///
@@ -538,8 +544,14 @@ abstract class L {
   /// No description provided for @fineTuningHint.
   ///
   /// In ru, this message translates to:
-  /// **'Сервисы, свои сайты, реклама, правила для России'**
+  /// **'Сервисы, свои сайты, реклама и системные правила'**
   String get fineTuningHint;
+
+  /// No description provided for @fineTuningActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Активные правки: {count}'**
+  String fineTuningActive(int count);
 
   /// No description provided for @rules.
   ///
@@ -559,47 +571,59 @@ abstract class L {
   /// **'Заблокированное — через VPN, сайты «только из РФ» (банки, Госуслуги) — напрямую'**
   String get countryRulesHint;
 
+  /// No description provided for @countryRulesOffInAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключено в режиме «Всё через VPN»'**
+  String get countryRulesOffInAll;
+
   /// No description provided for @blockAds.
   ///
   /// In ru, this message translates to:
   /// **'Блокировать рекламу'**
   String get blockAds;
 
+  /// No description provided for @blockAdsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рекламные домены и трекеры блокируются'**
+  String get blockAdsHint;
+
   /// No description provided for @bypassBittorrent.
   ///
   /// In ru, this message translates to:
-  /// **'BitTorrent напрямую'**
+  /// **'Торренты напрямую'**
   String get bypassBittorrent;
+
+  /// No description provided for @bypassBittorrentHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'BitTorrent идёт мимо VPN на полной скорости'**
+  String get bypassBittorrentHint;
 
   /// No description provided for @blockQuic.
   ///
   /// In ru, this message translates to:
-  /// **'Блокировать UDP 443 (QUIC)'**
+  /// **'Блокировать QUIC (UDP 443)'**
   String get blockQuic;
 
-  /// No description provided for @directLanIp.
+  /// No description provided for @blockQuicHint.
   ///
   /// In ru, this message translates to:
-  /// **'Локальные IP напрямую'**
-  String get directLanIp;
+  /// **'Ускоряет открытие YouTube и сайтов на некоторых сетях'**
+  String get blockQuicHint;
 
-  /// No description provided for @directLanDomains.
+  /// No description provided for @directLan.
   ///
   /// In ru, this message translates to:
-  /// **'Локальные домены напрямую'**
-  String get directLanDomains;
+  /// **'Локальная сеть напрямую'**
+  String get directLan;
 
-  /// No description provided for @bypassRuDomains.
+  /// No description provided for @directLanHint.
   ///
   /// In ru, this message translates to:
-  /// **'Российские домены напрямую'**
-  String get bypassRuDomains;
-
-  /// No description provided for @bypassRuIp.
-  ///
-  /// In ru, this message translates to:
-  /// **'Российские IP напрямую'**
-  String get bypassRuIp;
+  /// **'Роутер, принтеры и домашние устройства'**
+  String get directLanHint;
 
   /// No description provided for @services.
   ///
@@ -658,7 +682,7 @@ abstract class L {
   /// No description provided for @resetRouting.
   ///
   /// In ru, this message translates to:
-  /// **'Сбросить к настройкам подписки'**
+  /// **'Сбросить настройки маршрутизации'**
   String get resetRouting;
 
   /// No description provided for @resetRoutingTitle.
@@ -670,7 +694,7 @@ abstract class L {
   /// No description provided for @resetRoutingBody.
   ///
   /// In ru, this message translates to:
-  /// **'Ваши сервисы и «Мои сайты» будут удалены, режим вернётся к режиму подписки.'**
+  /// **'Режим, тумблеры правил, сервисы и «Мои сайты» вернутся к значениям по умолчанию.'**
   String get resetRoutingBody;
 
   /// No description provided for @cancel.
@@ -684,6 +708,48 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Сбросить'**
   String get reset;
+
+  /// No description provided for @save.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get save;
+
+  /// No description provided for @undo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить'**
+  String get undo;
+
+  /// No description provided for @rename.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать'**
+  String get rename;
+
+  /// No description provided for @renameSubTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get renameSubTitle;
+
+  /// No description provided for @siteRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайт {site} удалён'**
+  String siteRemoved(String site);
+
+  /// No description provided for @routeToVpn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пускать через VPN'**
+  String get routeToVpn;
+
+  /// No description provided for @routeDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пускать напрямую'**
+  String get routeDirect;
 
   /// No description provided for @directShort.
   ///
@@ -775,6 +841,12 @@ abstract class L {
   /// **'TUN: весь трафик компьютера'**
   String get tunHint;
 
+  /// No description provided for @tunHintMac.
+  ///
+  /// In ru, this message translates to:
+  /// **'TUN: весь трафик Mac (спросит пароль администратора)'**
+  String get tunHintMac;
+
   /// No description provided for @proxy.
   ///
   /// In ru, this message translates to:
@@ -804,6 +876,18 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'только выбранные ({count})'**
   String splitIncludeCount(int count);
+
+  /// No description provided for @splitWindowsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны запущенные программы. Откройте нужную программу и обновите список'**
+  String get splitWindowsHint;
+
+  /// No description provided for @splitSelectAtLeastOne.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите хотя бы одно приложение'**
+  String get splitSelectAtLeastOne;
 
   /// No description provided for @killSwitchHintProxy.
   ///
@@ -864,6 +948,18 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Ключи и адреса подписок скрыты'**
   String get sendLogsHint;
+
+  /// No description provided for @logsSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Логи сохранены в файл'**
+  String get logsSaved;
+
+  /// No description provided for @copied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировано в буфер обмена'**
+  String get copied;
 
   /// No description provided for @version.
   ///
@@ -964,7 +1060,7 @@ abstract class L {
   /// No description provided for @sourceHint.
   ///
   /// In ru, this message translates to:
-  /// **'https://… или vless:// / hy2:// / ss://'**
+  /// **'https://…, ключ vless:// / hy2:// / vpn:// или JSON'**
   String get sourceHint;
 
   /// No description provided for @paste.
@@ -1141,6 +1237,12 @@ abstract class L {
   /// **'Установка отменена'**
   String get appUpdateCancelled;
 
+  /// No description provided for @appUpdateMacOpened.
+  ///
+  /// In ru, this message translates to:
+  /// **'Образ открыт в Finder — перетащите Лазейку в «Программы»'**
+  String get appUpdateMacOpened;
+
   /// No description provided for @scanQr.
   ///
   /// In ru, this message translates to:
@@ -1162,14 +1264,8 @@ abstract class L {
   /// No description provided for @tvSettingsHint.
   ///
   /// In ru, this message translates to:
-  /// **'Остальные настройки — в Лазейке на телефоне'**
+  /// **'Тонкая настройка сайтов и правил — только на телефоне и компьютере'**
   String get tvSettingsHint;
-
-  /// No description provided for @tvNoServersHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Добавьте ссылку подписки. Её можно надиктовать голосом с пульта'**
-  String get tvNoServersHint;
 
   /// No description provided for @tvPageTitle.
   ///
@@ -1314,6 +1410,18 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Лазейка ждёт в трее, VPN сама не включает'**
   String get autostartHint;
+
+  /// No description provided for @autostartMac.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запускать при входе в систему'**
+  String get autostartMac;
+
+  /// No description provided for @autostartHintMac.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лазейка ждёт в строке меню, VPN сама не включает'**
+  String get autostartHintMac;
 
   /// No description provided for @sendToTvFailed.
   ///

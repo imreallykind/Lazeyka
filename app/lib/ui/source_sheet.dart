@@ -6,16 +6,38 @@ import '../core/subscription.dart';
 import '../core/vpn.dart';
 import '../l10n/l10n.dart';
 
-/// Opens the "add subscription" sheet; [onSubmit] throws to keep the sheet open with an error.
-Future<void> showSourceSheet(
+const _autoSubmitPrefixes = [
+  'https://',
+  'http://',
+  'vless://',
+  'vmess://',
+  'trojan://',
+  'ss://',
+  'hy2://',
+  'hysteria2://',
+  'vpn://',
+  'wg://',
+  '{',
+  '[',
+];
+
+bool _looksCompleteSource(String text) {
+  final lower = text.trimLeft().toLowerCase();
+  return _autoSubmitPrefixes.any(lower.startsWith) && lower.length > 10;
+}
+
+/// Opens the "add subscription" sheet; returns `true` when a source was added.
+Future<bool> showSourceSheet(
   BuildContext context,
   Future<void> Function(String source) onSubmit,
-) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (_) => _SourceSheet(onSubmit: onSubmit),
-);
+) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _SourceSheet(onSubmit: onSubmit),
+    ) ??
+    false;
 
 class _SourceSheet extends StatefulWidget {
   const _SourceSheet({required this.onSubmit});
@@ -40,7 +62,11 @@ class _SourceSheetState extends State<_SourceSheet> {
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim();
-    if (text != null && text.isNotEmpty) _controller.text = text;
+    if (text == null || text.isEmpty) return;
+    _controller.text = text;
+    if (_looksCompleteSource(text)) {
+      await _submit();
+    }
   }
 
   Future<void> _scan() async {
@@ -59,14 +85,14 @@ class _SourceSheetState extends State<_SourceSheet> {
 
   Future<void> _submit() async {
     final source = _controller.text.trim();
-    if (source.isEmpty) return;
+    if (source.isEmpty || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await widget.onSubmit(source);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
         setState(() => _error = context.t.addFailed(describeError(e)));
@@ -111,7 +137,7 @@ class _SourceSheetState extends State<_SourceSheet> {
                     ),
                   IconButton(
                     tooltip: context.t.paste,
-                    onPressed: _paste,
+                    onPressed: _busy ? null : _paste,
                     icon: const Icon(Icons.content_paste),
                   ),
                 ],
@@ -120,6 +146,7 @@ class _SourceSheetState extends State<_SourceSheet> {
             minLines: 1,
             maxLines: 3,
             autofocus: true,
+            onSubmitted: (_) => _submit(),
           ),
           if (_error != null)
             Padding(

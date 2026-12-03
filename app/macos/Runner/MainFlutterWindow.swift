@@ -10,6 +10,21 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    let channel = FlutterMethodChannel(
+      name: "lazeyka/win",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    )
+    if let appDelegate = NSApp.delegate as? AppDelegate {
+      self.delegate = appDelegate
+      appDelegate.attach(window: self, channel: channel)
+    }
+
+    if CommandLine.arguments.contains("--autostart") {
+      DispatchQueue.main.async {
+        self.orderOut(nil)
+      }
+    }
+
     super.awakeFromNib()
   }
 }

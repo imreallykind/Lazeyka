@@ -33,8 +33,10 @@ class RoutingStore extends ChangeNotifier {
   RoutingSettings settings = RoutingSettings();
   DateTime? geoUpdatedAt;
   bool geoUpdating = false;
+  bool _systemRu = true;
 
   Future<void> load({required String filesDir, required bool systemRu}) async {
+    _systemRu = systemRu;
     final r = await Vpn.getPref(_prefRouting);
     settings = r == null
         ? RoutingSettings(country: systemRu)
@@ -69,6 +71,7 @@ class RoutingStore extends ChangeNotifier {
 
   BuiltRouting buildCurrentRouting() => buildRouting(
     profile: currentMode.profile,
+    modeId: currentMode.id,
     modeName: currentMode.name(isRu()),
     user: settings,
     serviceDefaults: source.serviceDefaults,
@@ -86,17 +89,7 @@ class RoutingStore extends ChangeNotifier {
 
   Future<void> setBlockQuic(bool on) => _change(() => settings.blockQuic = on);
 
-  Future<void> setDirectLanIp(bool on) =>
-      _change(() => settings.directLanIp = on);
-
-  Future<void> setDirectLanDomains(bool on) =>
-      _change(() => settings.directLanDomains = on);
-
-  Future<void> setBypassRuDomains(bool on) =>
-      _change(() => settings.bypassRuDomains = on);
-
-  Future<void> setBypassRuIp(bool on) =>
-      _change(() => settings.bypassRuIp = on);
+  Future<void> setDirectLan(bool on) => _change(() => settings.directLan = on);
 
   Future<void> setService(Service s, ServiceState state) => _change(() {
     if (state == (source.serviceDefaults[s.id] ?? ServiceState.auto)) {
@@ -126,10 +119,7 @@ class RoutingStore extends ChangeNotifier {
   });
 
   Future<void> resetRouting() => _change(() {
-    settings.services.clear();
-    settings.proxySites.clear();
-    settings.directSites.clear();
-    settings.modeId = null;
+    settings = RoutingSettings(country: _systemRu);
   });
 
   Future<(String, String)> explain(String input) =>

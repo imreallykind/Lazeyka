@@ -111,6 +111,8 @@ class Vpn {
 
   static Future<void> disconnect() => backend.disconnect();
 
+  static Future<void> shutdown() => backend.shutdown();
+
   static Future<(int rx, int tx)> traffic() => backend.traffic();
 
   static Future<List<InstalledApp>> apps() => backend.apps();

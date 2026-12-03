@@ -23,6 +23,9 @@ abstract class VpnBackend {
 
   Future<void> disconnect();
 
+  /// Stops both the active tunnel and any background helper process on app exit.
+  Future<void> shutdown() => disconnect();
+
   /// Total bytes received / sent through the tunnel.
   Future<(int rx, int tx)> traffic() async => (0, 0);
 

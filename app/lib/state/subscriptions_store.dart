@@ -105,6 +105,24 @@ class SubscriptionsStore extends ChangeNotifier {
 
   Future<int> refreshDue() => _refresh(subs.where((s) => s.isDue).toList());
 
+  /// Refreshes one subscription [id]; returns `null` on success or the human error string.
+  Future<String?> refreshOne(String id) async {
+    final sub = subs.where((s) => s.id == id).firstOrNull;
+    if (sub == null || sub.isLink) return null;
+    final failed = await _refresh([sub]);
+    return failed > 0 ? sub.lastError : null;
+  }
+
+  Future<void> renameSubscription(String id, String title) async {
+    final sub = subs.where((s) => s.id == id).firstOrNull;
+    if (sub == null) return;
+    final trimmed = title.trim();
+    sub.customTitle = trimmed.isEmpty ? null : trimmed;
+    regroup();
+    await saveSubs();
+    notifyListeners();
+  }
+
   Future<int> _refresh(List<Subscription> list) async {
     if (list.isEmpty || refreshing) return 0;
     refreshing = true;

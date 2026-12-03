@@ -1,15 +1,19 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart'
+    show GlobalKey, ScaffoldMessengerState, SnackBar, Text, ThemeMode;
 import 'package:flutter/widgets.dart';
 
 import 'core/app_log.dart';
 import 'core/geo.dart';
 import 'core/models.dart';
 import 'core/routing.dart';
+import 'core/subscription.dart' show describeError;
 import 'core/update.dart';
 import 'core/vpn.dart';
 import 'core/whitelist.dart';
+import 'core/win_shell.dart';
+import 'l10n/l10n.dart';
 import 'state/connection_controller.dart';
 import 'state/routing_store.dart';
 import 'state/settings_store.dart';
@@ -43,6 +47,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final bool systemRu;
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   late final SettingsStore settings;
   late final SubscriptionsStore subscriptions;
@@ -51,11 +56,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   bool loaded = false;
 
+  void showNotice(String text) {
+    final messenger = messengerKey.currentState;
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _handleDeeplink(String url) async {
+    if (Vpn.isDesktop) unawaited(WinShell.show().catchError((_) {}));
+    try {
+      await addSource(url);
+      showNotice(tr.subAdded);
+    } catch (e) {
+      showNotice(tr.addFailed(describeError(e)));
+    }
+  }
+
   // ---- lifecycle ----
 
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
-    Vpn.onDeeplink((url) => addSource(url).catchError((_) {}));
+    Vpn.onDeeplink((url) => unawaited(_handleDeeplink(url)));
 
     final files = await Vpn.filesDir();
     final logDir = '$files/logs';
@@ -70,7 +93,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
 
     final link = await Vpn.takeDeeplink();
-    if (link != null) unawaited(addSource(link).catchError((_) {}));
+    if (link != null) unawaited(_handleDeeplink(link));
     unawaited(subscriptions.refreshDue());
     subscriptions.startDueTimer();
     unawaited(routingStore.updateGeoIfDue());
@@ -123,8 +146,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setAutostart(bool on) => settings.setAutostart(on);
   Future<void> setKillSwitch(bool on) => settings.setKillSwitch(on);
   Future<void> setSplitMode(SplitMode mode) => settings.setSplitMode(mode);
-  Future<void> toggleSplitApp(String package) =>
-      settings.toggleSplitApp(package);
+  Future<void> toggleSplitApp(String package, {bool immediate = true}) async {
+    await settings.toggleSplitApp(package, reconnect: false);
+    if (settings.splitMode != SplitMode.off) {
+      connection.scheduleReconnect(
+        delay: immediate
+            ? const Duration(milliseconds: 800)
+            : const Duration(milliseconds: 2200),
+      );
+    }
+  }
+
+  void flushReconnect() => connection.flushReconnect();
+
   Future<void> setTheme(ThemeMode mode) => settings.setTheme(mode);
   Future<void> setLanguage(String lang) => settings.setLanguage(lang);
   Future<void> disableKillSwitchAndDisconnect() =>
@@ -136,6 +170,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool get updateDismissed => settings.updateDismissed;
   double? get updateProgress => settings.updateProgress;
   String? get updateError => settings.updateError;
+  String? get updateNotice => settings.updateNotice;
 
   Future<bool> checkUpdate() => settings.checkUpdate();
   void dismissUpdate() => settings.dismissUpdate();
@@ -154,6 +189,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> removeSubscription(String id) =>
       subscriptions.removeSubscription(id);
+  Future<String?> refreshOne(String id) => subscriptions.refreshOne(id);
+  Future<void> renameSubscription(String id, String title) =>
+      subscriptions.renameSubscription(id, title);
   Future<int> refreshAll() => subscriptions.refreshAll();
   Future<int> refreshDue() => subscriptions.refreshDue();
   Server? serverByKey(String key) => subscriptions.serverByKey(key);
@@ -182,12 +220,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setBypassBittorrent(bool on) =>
       routingStore.setBypassBittorrent(on);
   Future<void> setBlockQuic(bool on) => routingStore.setBlockQuic(on);
-  Future<void> setDirectLanIp(bool on) => routingStore.setDirectLanIp(on);
-  Future<void> setDirectLanDomains(bool on) =>
-      routingStore.setDirectLanDomains(on);
-  Future<void> setBypassRuDomains(bool on) =>
-      routingStore.setBypassRuDomains(on);
-  Future<void> setBypassRuIp(bool on) => routingStore.setBypassRuIp(on);
+  Future<void> setDirectLan(bool on) => routingStore.setDirectLan(on);
   Future<void> setService(Service s, ServiceState state) =>
       routingStore.setService(s, state);
   Future<void> addSite(String input, {required bool proxy}) =>

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lazeyka/core/geo.dart';
+import 'package:lazeyka/core/models.dart';
 import 'package:lazeyka/core/routing.dart';
 
 /// Uses the bundled assets/geo files (tests run with the app dir as cwd).
@@ -72,6 +73,28 @@ void main() {
     expect(s.serviceDefaults['youtube'], ServiceState.proxy);
   });
 
+  test('Server.displayLabel does not duplicate leading flag emoji', () {
+    final sub = Subscription(
+      id: 's1',
+      source: 'https://example.com/sub',
+      customTitle: 'Моя подписка',
+      outbounds: const [
+        {'tag': '🇫🇷 Reality', 'protocol': 'vless'},
+        {'tag': 'Plain Node', 'protocol': 'vless'},
+      ],
+    );
+    expect(sub.displayTitle, 'Моя подписка');
+    final grouped = Server.group(sub, ru: true);
+    expect(grouped[0].displayLabel, '🇫🇷 Reality');
+    expect(grouped[1].displayLabel, '🌐 Plain Node');
+  });
+
+  test('RoutingSettings migrates legacy directLanIp and counts custom overrides', () {
+    final migrated = RoutingSettings.fromJson({'directLanIp': false});
+    expect(migrated.directLan, isFalse);
+    expect(migrated.customCount, 1);
+  });
+
   group('routes with bundled geo', () {
     late Geo geo;
     setUpAll(() async => geo = await loadGeo());
@@ -83,6 +106,7 @@ void main() {
     }) async {
       final built = buildRouting(
         profile: mode(modeId).profile,
+        modeId: modeId,
         user: user ?? RoutingSettings(),
         serviceDefaults: const {},
         geo: geo,
@@ -97,18 +121,27 @@ void main() {
       expect(await route('ya.ru'), 'direct');
     });
 
-    test('everything via VPN still keeps Russia-only sites direct with country rules on', () async {
+    test('everything via VPN routes all traffic via VPN, without implicit Russia bypass', () async {
       expect(await route('example.com', modeId: 'all'), 'proxy');
-      expect(await route('gosuslugi.ru', modeId: 'all'), 'direct');
+      expect(await route('gosuslugi.ru', modeId: 'all'), 'proxy');
+      expect(await route('ya.ru', modeId: 'all'), 'proxy');
     });
 
-    test('user rules override the mode', () async {
+    test('non-ru mode routes Russia sites direct and foreign sites via VPN', () async {
+      expect(await route('example.com', modeId: 'non-ru'), 'proxy');
+      expect(await route('gosuslugi.ru', modeId: 'non-ru'), 'direct');
+      expect(await route('ya.ru', modeId: 'non-ru'), 'direct');
+    });
+
+    test('user rules override the mode, including IP/CIDR explain', () async {
       final user = RoutingSettings(
-        directSites: ['instagram.com'],
+        directSites: ['instagram.com', '8.8.8.8'],
         services: {'yandex': ServiceState.proxy},
       );
       expect(await route('instagram.com', user: user), 'direct');
       expect(await route('ya.ru', user: user), 'proxy');
+      expect(await route('8.8.8.8', modeId: 'all', user: user), 'direct');
+      expect(await route('192.168.1.1', modeId: 'all', user: user), 'direct');
     });
 
     test('ads are blocked', () async {
@@ -119,16 +152,14 @@ void main() {
       );
     });
 
-    test('V2Box-style toggles emit expected rules', () async {
+    test('rule toggles emit bittorrent, quic and LAN rules', () async {
       final built = buildRouting(
         profile: mode('all').profile,
+        modeId: 'all',
         user: RoutingSettings(
           bypassBittorrent: true,
           blockQuic: true,
-          directLanIp: true,
-          directLanDomains: true,
-          bypassRuDomains: true,
-          bypassRuIp: true,
+          directLan: true,
         ),
         serviceDefaults: const {},
         geo: geo,
@@ -150,7 +181,6 @@ void main() {
         ),
         isTrue,
       );
-      expect((await explainRoute(built, geo, 'ya.ru')).$1, 'direct');
     });
 
     test('unknown geo categories are dropped instead of breaking Xray', () {

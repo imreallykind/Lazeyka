@@ -22,6 +22,7 @@ class RoutingScreen extends StatelessWidget {
           final source = app.routingSource;
           final mode = app.currentMode;
           final t = context.t;
+          final customCount = app.routing.customCount;
           Widget header(String text) => Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
             child: Text(
@@ -61,7 +62,17 @@ class RoutingScreen extends StatelessWidget {
               ExpansionTile(
                 leading: const Icon(Icons.tune),
                 title: Text(t.fineTuning),
-                subtitle: Text(t.fineTuningHint),
+                subtitle: Text(
+                  customCount > 0
+                      ? t.fineTuningActive(customCount)
+                      : t.fineTuningHint,
+                  style: customCount > 0
+                      ? TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        )
+                      : null,
+                ),
                 children: _details(context, header),
               ),
             ],
@@ -73,54 +84,45 @@ class RoutingScreen extends StatelessWidget {
 
   List<Widget> _details(BuildContext context, Widget Function(String) header) {
     final t = context.t;
+    final mode = app.currentMode;
+    final isPureAllVpn =
+        mode.id == 'all' ||
+        (mode.profile.globalProxy &&
+            mode.profile.directSites.isEmpty &&
+            mode.profile.proxySites.isEmpty);
     return [
       header(t.rules),
+      SwitchListTile(
+        value: app.routing.ads,
+        onChanged: app.setAds,
+        title: Text(t.blockAds),
+        subtitle: Text(t.blockAdsHint),
+      ),
+      SwitchListTile(
+        value: app.routing.country && !isPureAllVpn,
+        onChanged: isPureAllVpn ? null : app.setCountry,
+        title: Text(t.countryRules),
+        subtitle: Text(
+          isPureAllVpn ? t.countryRulesOffInAll : t.countryRulesHint,
+        ),
+      ),
       SwitchListTile(
         value: app.routing.bypassBittorrent,
         onChanged: app.setBypassBittorrent,
         title: Text(t.bypassBittorrent),
-        subtitle: const Text('protocol:bittorrent → direct'),
+        subtitle: Text(t.bypassBittorrentHint),
+      ),
+      SwitchListTile(
+        value: app.routing.directLan,
+        onChanged: app.setDirectLan,
+        title: Text(t.directLan),
+        subtitle: Text(t.directLanHint),
       ),
       SwitchListTile(
         value: app.routing.blockQuic,
         onChanged: app.setBlockQuic,
         title: Text(t.blockQuic),
-        subtitle: const Text('udp:443 → block'),
-      ),
-      SwitchListTile(
-        value: app.routing.directLanIp,
-        onChanged: app.setDirectLanIp,
-        title: Text(t.directLanIp),
-        subtitle: const Text('geoip:private → direct'),
-      ),
-      SwitchListTile(
-        value: app.routing.directLanDomains,
-        onChanged: app.setDirectLanDomains,
-        title: Text(t.directLanDomains),
-        subtitle: const Text('geosite:private → direct'),
-      ),
-      SwitchListTile(
-        value: app.routing.bypassRuDomains,
-        onChanged: app.setBypassRuDomains,
-        title: Text(t.bypassRuDomains),
-        subtitle: const Text('geosite:category-ru → direct'),
-      ),
-      SwitchListTile(
-        value: app.routing.bypassRuIp,
-        onChanged: app.setBypassRuIp,
-        title: Text(t.bypassRuIp),
-        subtitle: const Text('geoip:ru → direct'),
-      ),
-      SwitchListTile(
-        value: app.routing.country,
-        onChanged: app.setCountry,
-        title: Text(t.countryRules),
-        subtitle: Text(t.countryRulesHint),
-      ),
-      SwitchListTile(
-        value: app.routing.ads,
-        onChanged: app.setAds,
-        title: Text(t.blockAds),
+        subtitle: Text(t.blockQuicHint),
       ),
       header(t.services),
       for (final s in services)
@@ -148,11 +150,7 @@ class RoutingScreen extends StatelessWidget {
                 onPressed: () async {
                   final ok = await app.updateGeo();
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(ok ? t.geoUpdated : t.geoUpdateFailed),
-                    ),
-                  );
+                  app.showNotice(ok ? t.geoUpdated : t.geoUpdateFailed);
                 },
                 child: Text(t.update),
               ),
@@ -246,6 +244,14 @@ class _SitesSection extends StatelessWidget {
               hintText: context.t.siteHint,
               errorText: error,
             ),
+            onSubmitted: (_) async {
+              try {
+                await app.addSite(controller.text, proxy: proxy);
+                if (context.mounted) Navigator.pop(context);
+              } on FormatException catch (e) {
+                setState(() => error = e.message);
+              }
+            },
           ),
           actions: [
             TextButton(
@@ -267,6 +273,23 @@ class _SitesSection extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _remove(BuildContext context, String entry) async {
+    final t = context.t;
+    final messenger = ScaffoldMessenger.of(context);
+    await app.removeSite(entry);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(t.siteRemoved(entry)),
+          action: SnackBarAction(
+            label: t.undo,
+            onPressed: () => app.addSite(entry, proxy: proxy).catchError((_) {}),
+          ),
+        ),
+      );
   }
 
   @override
@@ -293,11 +316,18 @@ class _SitesSection extends StatelessWidget {
               color: Theme.of(context).colorScheme.errorContainer,
               child: const Icon(Icons.delete_outline),
             ),
-            onDismissed: (_) => app.removeSite(entry),
+            onDismissed: (_) => _remove(context, entry),
             child: ListTile(
               dense: true,
-              contentPadding: const EdgeInsets.only(left: 32, right: 16),
+              contentPadding: const EdgeInsets.only(left: 32, right: 8),
               title: Text(entry),
+              trailing: IconButton(
+                tooltip: context.t.delete,
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: () => _remove(context, entry),
+                icon: const Icon(Icons.close),
+              ),
             ),
           ),
       ],
@@ -305,7 +335,7 @@ class _SitesSection extends StatelessWidget {
   }
 }
 
-/// "Куда пойдёт сайт" (RT-9).
+/// "Куда пойдёт сайт" (RT-9) with 1-tap routing override chips.
 class _ExplainBox extends StatefulWidget {
   const _ExplainBox({required this.app});
 
@@ -318,6 +348,8 @@ class _ExplainBox extends StatefulWidget {
 class _ExplainBoxState extends State<_ExplainBox> {
   final _controller = TextEditingController();
   String? _result;
+  String? _lastOut;
+  String? _checkedInput;
   bool _busy = false;
 
   @override
@@ -327,9 +359,11 @@ class _ExplainBoxState extends State<_ExplainBox> {
   }
 
   Future<void> _check() async {
+    final input = _controller.text.trim();
+    if (input.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final (out, rule) = await widget.app.explain(_controller.text);
+      final (out, rule) = await widget.app.explain(input);
       if (!mounted) return;
       final t = context.t;
       final where = switch (out) {
@@ -337,16 +371,36 @@ class _ExplainBoxState extends State<_ExplainBox> {
         'block' => t.goesBlocked,
         _ => t.goesDirect,
       };
-      setState(() => _result = t.explainResult(where, rule));
+      setState(() {
+        _result = t.explainResult(where, rule);
+        _lastOut = out;
+        _checkedInput = input;
+      });
     } on FormatException catch (e) {
-      setState(() => _result = e.message);
+      setState(() {
+        _result = e.message;
+        _lastOut = null;
+        _checkedInput = null;
+      });
     } finally {
-      setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _override({required bool proxy}) async {
+    final target = _checkedInput;
+    if (target == null) return;
+    try {
+      await widget.app.addSite(target, proxy: proxy);
+    } on FormatException catch (_) {
+      // Already listed in that bucket.
+    }
+    await _check();
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -355,7 +409,7 @@ class _ExplainBoxState extends State<_ExplainBox> {
           TextField(
             controller: _controller,
             decoration: InputDecoration(
-              hintText: context.t.explainHint,
+              hintText: t.explainHint,
               border: const OutlineInputBorder(),
               suffixIcon: _busy
                   ? const Padding(
@@ -376,6 +430,28 @@ class _ExplainBoxState extends State<_ExplainBox> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(_result!),
+            ),
+          if (_lastOut != null && _checkedInput != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_lastOut != 'proxy')
+                    ActionChip(
+                      avatar: const Icon(Icons.vpn_lock, size: 16),
+                      label: Text(t.routeToVpn),
+                      onPressed: () => _override(proxy: true),
+                    ),
+                  if (_lastOut != 'direct')
+                    ActionChip(
+                      avatar: const Icon(Icons.public, size: 16),
+                      label: Text(t.routeDirect),
+                      onPressed: () => _override(proxy: false),
+                    ),
+                ],
+              ),
             ),
         ],
       ),

@@ -13,8 +13,10 @@
     }
   },
   "noServers": "Серверов пока нет",
-  "noServersHint": "Добавьте ссылку подписки или ключ vless:// / hy2://",
+  "noServersHint": "Добавьте ссылку подписки, ключ (vless://, hy2://, vpn://) или JSON",
   "addSubscription": "Добавить подписку",
+  "subAdded": "Источник добавлен",
+  "subUpdated": "Подписка обновлена",
   "setupRouting": "Настроить маршрутизацию",
   "servers": "Серверы",
   "checkAll": "Проверить всё",
@@ -22,7 +24,7 @@
   "netOpenHint": "Зарубежные сайты отвечают напрямую.",
   "netWhitelist": "Белые списки",
   "netWhitelistHint": "Оператор пропускает только разрешённые сайты. VPN-серверы за рубежом сейчас недоступны — подключитесь к Wi-Fi.",
-  "netUnknown": "Не удалось определить",
+  "netUnknown": "Не удалось определить сеть",
   "netUnknownHint": "Не отвечают даже российские сайты: нет сети или нужно войти на странице Wi-Fi.",
   "netChecking": "Проверка сети…",
   "netCheckingHint": "Проверяем, работают ли белые списки.",
@@ -33,6 +35,7 @@
   "disableProtection": "Выключить защиту",
   "connect": "Подключить",
   "disconnect": "Отключить",
+  "cancelConnect": "Отменить",
   "stateDisconnected": "Отключено",
   "stateConnecting": "Подключение…",
   "stateConnected": "Подключено",
@@ -55,26 +58,7 @@
   "errorUnknown": "неизвестно",
   "stateBlocked": "Интернет заблокирован",
   "auto": "Авто",
-  "autoWith": "Авто · {name}",
-  "@autoWith": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "inboundsCount": "{count} инб.",
-  "@inboundsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "check": "Проверить",
-  "collapse": "Свернуть",
-  "inbounds": "Инбаунды",
-  "autoInboundHint": "инбаунд с лучшим пингом",
   "serverNotResponding": "Сервер не отвечает — попробуйте другой инбаунд",
   "siteAlreadyListed": "Этот сайт уже в списке",
   "serviceNotRunning": "служба Лазейки не запущена — переустановите приложение",
@@ -89,6 +73,9 @@
     }
   },
   "errNoServersInLink": "в ссылке нет поддерживаемых серверов",
+  "errMacAdminCancelled": "ввод пароля администратора отменён",
+  "errMacCoreMissing": "ядро Лазейки не найдено — переустановите приложение",
+  "errMacCoreStart": "не удалось запустить ядро Лазейки",
   "keyName": "Ключ",
   "modeFromSubscription": "Из подписки",
   "serviceGosuslugi": "Госуслуги",
@@ -143,17 +130,27 @@
   "modeHintProxyDefault": "По умолчанию через VPN",
   "modeHintDirectDefault": "По умолчанию напрямую",
   "fineTuning": "Тонкая настройка",
-  "fineTuningHint": "Сервисы, свои сайты, реклама, правила для России",
+  "fineTuningHint": "Сервисы, свои сайты, реклама и системные правила",
+  "fineTuningActive": "Активные правки: {count}",
+  "@fineTuningActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rules": "Правила",
   "countryRules": "Правила для России",
   "countryRulesHint": "Заблокированное — через VPN, сайты «только из РФ» (банки, Госуслуги) — напрямую",
+  "countryRulesOffInAll": "Отключено в режиме «Всё через VPN»",
   "blockAds": "Блокировать рекламу",
-  "bypassBittorrent": "BitTorrent напрямую",
-  "blockQuic": "Блокировать UDP 443 (QUIC)",
-  "directLanIp": "Локальные IP напрямую",
-  "directLanDomains": "Локальные домены напрямую",
-  "bypassRuDomains": "Российские домены напрямую",
-  "bypassRuIp": "Российские IP напрямую",
+  "blockAdsHint": "Рекламные домены и трекеры блокируются",
+  "bypassBittorrent": "Торренты напрямую",
+  "bypassBittorrentHint": "BitTorrent идёт мимо VPN на полной скорости",
+  "blockQuic": "Блокировать QUIC (UDP 443)",
+  "blockQuicHint": "Ускоряет открытие YouTube и сайтов на некоторых сетях",
+  "directLan": "Локальная сеть напрямую",
+  "directLanHint": "Роутер, принтеры и домашние устройства",
   "services": "Сервисы",
   "checkHeader": "Проверка",
   "geoHeader": "Базы",
@@ -170,11 +167,25 @@
   "geoUpdated": "Базы обновлены",
   "geoUpdateFailed": "Не удалось обновить базы",
   "update": "Обновить",
-  "resetRouting": "Сбросить к настройкам подписки",
+  "resetRouting": "Сбросить настройки маршрутизации",
   "resetRoutingTitle": "Сбросить настройки?",
-  "resetRoutingBody": "Ваши сервисы и «Мои сайты» будут удалены, режим вернётся к режиму подписки.",
+  "resetRoutingBody": "Режим, тумблеры правил, сервисы и «Мои сайты» вернутся к значениям по умолчанию.",
   "cancel": "Отмена",
   "reset": "Сбросить",
+  "save": "Сохранить",
+  "undo": "Отменить",
+  "rename": "Переименовать",
+  "renameSubTitle": "Название",
+  "siteRemoved": "Сайт {site} удалён",
+  "@siteRemoved": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "routeToVpn": "Пускать через VPN",
+  "routeDirect": "Пускать напрямую",
   "directShort": "Прямо",
   "alwaysVpn": "Всегда через VPN",
   "alwaysDirect": "Всегда напрямую",
@@ -200,6 +211,7 @@
   "connectionMethod": "Способ подключения",
   "systemProxyHint": "Системный прокси: только программы, которые его поддерживают",
   "tunHint": "TUN: весь трафик компьютера",
+  "tunHintMac": "TUN: весь трафик Mac (спросит пароль администратора)",
   "proxy": "Прокси",
   "splitTunneling": "Раздельное туннелирование",
   "splitOffShort": "выключено",
@@ -219,6 +231,8 @@
       }
     }
   },
+  "splitWindowsHint": "Показаны запущенные программы. Откройте нужную программу и обновите список",
+  "splitSelectAtLeastOne": "Выберите хотя бы одно приложение",
   "killSwitchHintProxy": "Недоступен в режиме системного прокси",
   "killSwitchHint": "Если VPN упал, блокировать интернет, пока он не переподключится",
   "fullProtection": "Полная защита Android",
@@ -229,6 +243,8 @@
   "language": "Язык",
   "sendLogs": "Отправить логи",
   "sendLogsHint": "Ключи и адреса подписок скрыты",
+  "logsSaved": "Логи сохранены в файл",
+  "copied": "Скопировано в буфер обмена",
   "version": "Версия",
   "advanced": "Расширенные",
   "logs": "Логи",
@@ -252,7 +268,7 @@
       }
     }
   },
-  "sourceHint": "https://… или vless:// / hy2:// / ss://",
+  "sourceHint": "https://…, ключ vless:// / hy2:// / vpn:// или JSON",
   "paste": "Вставить",
   "loading": "Загрузка…",
   "deleteSubTitle": "Удалить подписку?",
@@ -373,11 +389,11 @@
   "appUpdateAllowInstall": "Разрешите установку из Лазейки и нажмите «Обновить» ещё раз",
   "appUpdateCheckFailed": "Не удалось проверить обновления",
   "appUpdateCancelled": "Установка отменена",
+  "appUpdateMacOpened": "Образ открыт в Finder — перетащите Лазейку в «Программы»",
   "scanQr": "Сканировать QR-код",
   "scanQrFailed": "Не удалось открыть сканер QR",
   "appUpdateAllowInstallTv": "Включите Лазейку в открывшемся списке «Установка неизвестных приложений». Android закроет Лазейку — откройте её снова и нажмите «Обновить»",
-  "tvSettingsHint": "Остальные настройки — в Лазейке на телефоне",
-  "tvNoServersHint": "Добавьте ссылку подписки. Её можно надиктовать голосом с пульта",
+  "tvSettingsHint": "Тонкая настройка сайтов и правил — только на телефоне и компьютере",
   "tvPageTitle": "Подписка для Лазейки на телевизоре",
   "tvPageField": "Ссылка подписки",
   "tvPageSend": "Отправить",
@@ -402,6 +418,8 @@
   "trayQuit": "Выйти",
   "autostart": "Запускать вместе с Windows",
   "autostartHint": "Лазейка ждёт в трее, VPN сама не включает",
+  "autostartMac": "Запускать при входе в систему",
+  "autostartHintMac": "Лазейка ждёт в строке меню, VPN сама не включает",
   "sendToTvFailed": "Не удалось отправить: {error}",
   "@sendToTvFailed": {
     "placeholders": {

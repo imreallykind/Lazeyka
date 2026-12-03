@@ -17,6 +17,11 @@ class SubInfo {
 
   bool get hasLimits => total > 0 || expire > 0;
 
+  bool get isDepleted =>
+      (total > 0 && upload + download >= total) ||
+      (expire > 0 &&
+          DateTime.now().millisecondsSinceEpoch >= expire * 1000);
+
   static SubInfo? parse(String? header) {
     if (header == null || header.isEmpty) return null;
     final v = <String, int>{};
@@ -53,6 +58,7 @@ class Subscription {
     required this.id,
     required this.source,
     this.title,
+    this.customTitle,
     this.updatedAt,
     this.intervalHours = defaultIntervalHours,
     this.info,
@@ -67,6 +73,7 @@ class Subscription {
   final String id;
   String source;
   String? title;
+  String? customTitle;
   DateTime? updatedAt;
   int intervalHours;
   SubInfo? info;
@@ -84,6 +91,7 @@ class Subscription {
       !source.startsWith('http://') && !source.startsWith('https://');
 
   String get displayTitle {
+    if (customTitle != null && customTitle!.isNotEmpty) return customTitle!;
     if (title != null && title!.isNotEmpty) return title!;
     if (isLink) {
       return outbounds.isNotEmpty
@@ -103,6 +111,7 @@ class Subscription {
     'id': id,
     'source': source,
     'title': title,
+    'customTitle': customTitle,
     'updatedAt': updatedAt?.millisecondsSinceEpoch,
     'intervalHours': intervalHours,
     'info': info?.toJson(),
@@ -116,6 +125,7 @@ class Subscription {
     id: j['id'] as String,
     source: j['source'] as String,
     title: j['title'] as String?,
+    customTitle: j['customTitle'] as String?,
     updatedAt: j['updatedAt'] == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(j['updatedAt'] as int),
@@ -208,6 +218,9 @@ class Server {
   final List<Inbound> inbounds;
 
   Inbound get inbound => inbounds.first;
+
+  /// Avoids doubling the emoji when [name] already starts with [flag].
+  String get displayLabel => name.startsWith(flag) ? name : '$flag $name';
 
   static List<Server> group(Subscription sub, {required bool ru}) {
     final list = <Server>[];

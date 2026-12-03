@@ -53,6 +53,9 @@ class WinShell {
 
   /// Really closes the app (the ✕ only hides it while the tray is on).
   static Future<void> quit() => _channel.invokeMethod('quit');
+
+  static Future<String?> takeDeeplink() =>
+      _channel.invokeMethod<String>('takeDeeplink');
 }
 
 class TrayItem {

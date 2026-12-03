@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../core/models.dart';
 import '../core/tv_import.dart';
 import '../core/update.dart';
+import '../core/vpn.dart';
 import '../l10n/l10n.dart';
 import 'format.dart';
 import 'home_screen.dart' show StatusLine, UpdatePlate;
@@ -20,6 +21,21 @@ class TvHomeScreen extends StatelessWidget {
   void _openSettings(BuildContext context) => Navigator.of(
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => TvSettingsScreen(app: app)));
+
+  Future<void> _refresh(BuildContext context) async {
+    final failed = await app.refreshAll();
+    if (failed > 0 && context.mounted) {
+      app.showNotice(context.t.subsRefreshFailed(failed));
+    }
+  }
+
+  void _cycleMode() {
+    final modes = app.routingSource.modes;
+    if (modes.isEmpty) return;
+    final idx = modes.indexWhere((m) => m.id == app.currentMode.id);
+    final next = modes[(idx + 1) % modes.length];
+    app.setMode(next.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +55,26 @@ class TvHomeScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
+                  if (app.servers.isNotEmpty) ...[
+                    _FocusFrame(
+                      circle: true,
+                      child: IconButton(
+                        tooltip: t.refreshSubs,
+                        onPressed: app.refreshing
+                            ? null
+                            : () => _refresh(context),
+                        icon: app.refreshing
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.refresh),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   _FocusFrame(
                     circle: true,
                     child: IconButton(
@@ -71,7 +107,18 @@ class TvHomeScreen extends StatelessWidget {
     final t = context.t;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final on = app.status.isOn;
+    final status = app.status;
+    final connecting = status.state == VpnState.connecting;
+    final connected = status.state == VpnState.connected;
+    final (bg, fg, label) = switch (true) {
+      _ when connected => (scheme.primary, scheme.onPrimary, t.disconnect),
+      _ when connecting => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+        t.cancelConnect,
+      ),
+      _ => (scheme.surfaceContainerHighest, scheme.onSurface, t.connect),
+    };
     // 200 on a 960×540 TV; smaller when the screen is lower (TV test mode on a phone).
     final button = (MediaQuery.sizeOf(context).height * 0.4).clamp(
       120.0,
@@ -97,30 +144,27 @@ class TvHomeScreen extends StatelessWidget {
                       autofocus: true,
                       style: FilledButton.styleFrom(
                         shape: const CircleBorder(),
-                        backgroundColor: on
-                            ? scheme.primary
-                            : scheme.surfaceContainerHighest,
-                        foregroundColor: on
-                            ? scheme.onPrimary
-                            : scheme.onSurface,
+                        backgroundColor: bg,
+                        foregroundColor: fg,
                         textStyle: theme.textTheme.titleLarge,
                       ),
                       onPressed: app.toggle,
                       // One line: shrink the label rather than break the word.
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(on ? t.disconnect : t.connect, maxLines: 1),
+                        child: Text(label, maxLines: 1),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 StatusLine(app: app, showTraffic: false),
-                const SizedBox(height: 8),
-                Text(
-                  app.currentMode.name(app.ru),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                const SizedBox(height: 12),
+                _FocusFrame(
+                  child: OutlinedButton.icon(
+                    onPressed: _cycleMode,
+                    icon: const Icon(Icons.alt_route, size: 18),
+                    label: Text(app.currentMode.name(app.ru)),
                   ),
                 ),
               ],
@@ -408,8 +452,13 @@ class _TvImportViewState extends State<TvImportView> {
                       _FocusFrame(
                         child: FilledButton.tonal(
                           autofocus: !canRestart,
-                          onPressed: () =>
-                              showSourceSheet(context, widget.app.addSource),
+                          onPressed: () async {
+                            final added = await showSourceSheet(
+                              context,
+                              widget.app.addSource,
+                            );
+                            if (added) widget.onDone?.call();
+                          },
                           child: Text(t.tvImportManual),
                         ),
                       ),
@@ -425,14 +474,13 @@ class _TvImportViewState extends State<TvImportView> {
   }
 }
 
-/// TV-TZ TV-5: subscriptions, language, version. The rest stays on the phone.
+/// TV-TZ TV-5: subscriptions, routing mode, language, version.
 class TvSettingsScreen extends StatelessWidget {
   const TvSettingsScreen({super.key, required this.app});
 
   final AppState app;
 
   Future<void> _checkUpdate(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final t = context.t;
     String text;
     try {
@@ -443,7 +491,15 @@ class TvSettingsScreen extends StatelessWidget {
     } catch (_) {
       text = t.appUpdateCheckFailed;
     }
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    app.showNotice(text);
+  }
+
+  void _cycleMode() {
+    final modes = app.routingSource.modes;
+    if (modes.isEmpty) return;
+    final idx = modes.indexWhere((m) => m.id == app.currentMode.id);
+    final next = modes[(idx + 1) % modes.length];
+    app.setMode(next.id);
   }
 
   @override
@@ -467,6 +523,18 @@ class TvSettingsScreen extends StatelessWidget {
                     builder: (_) => TvSubscriptionsScreen(app: app),
                   ),
                 ),
+              ),
+            ),
+            // OK cycles through available routing modes.
+            _FocusFrame(
+              child: ListTile(
+                leading: const Icon(Icons.alt_route),
+                title: Text(t.routing),
+                trailing: Text(
+                  app.currentMode.name(app.ru),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                onTap: _cycleMode,
               ),
             ),
             // OK cycles Auto → RU → EN: segmented buttons don't show focus well from a remote.
@@ -524,6 +592,33 @@ class TvSubscriptionsScreen extends StatelessWidget {
     ),
   );
 
+  Future<bool> _confirmDelete(BuildContext context, Subscription sub) async {
+    final t = context.t;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.deleteSubTitle),
+        content: Text(t.deleteSubBody(sub.displayTitle)),
+        actions: [
+          _FocusFrame(
+            child: FilledButton.tonal(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.cancel),
+            ),
+          ),
+          _FocusFrame(
+            child: FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t.delete),
+            ),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _actions(BuildContext context, Subscription sub) async {
     final t = context.t;
     final action = await showDialog<String>(
@@ -554,8 +649,17 @@ class TvSubscriptionsScreen extends StatelessWidget {
         ],
       ),
     );
-    if (action == 'refresh') await app.refreshAll();
-    if (action == 'delete') await app.removeSubscription(sub.id);
+    if (action == 'refresh') {
+      final err = await app.refreshOne(sub.id);
+      if (context.mounted) {
+        app.showNotice(err == null ? t.subUpdated : t.updateFailed(err));
+      }
+    }
+    if (action == 'delete' && context.mounted) {
+      if (await _confirmDelete(context, sub)) {
+        await app.removeSubscription(sub.id);
+      }
+    }
   }
 
   @override
@@ -588,6 +692,7 @@ class TvSubscriptionsScreen extends StatelessWidget {
                             t.serversCount(
                               Server.group(sub, ru: app.ru).length,
                             ),
+                            ?formatSubInfo(sub.info, t),
                             if (sub.updatedAt != null)
                               t.updatedAt(formatTime(sub.updatedAt!)),
                           ].join(' · '),

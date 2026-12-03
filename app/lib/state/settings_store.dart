@@ -49,6 +49,7 @@ class SettingsStore extends ChangeNotifier {
   bool updateDismissed = false;
   double? updateProgress;
   String? updateError;
+  String? updateNotice;
   DateTime? _updateCheckedAt;
 
   Future<void> load() async {
@@ -107,9 +108,9 @@ class SettingsStore extends ChangeNotifier {
     return _save(reconnect: true);
   }
 
-  Future<void> toggleSplitApp(String package) {
+  Future<void> toggleSplitApp(String package, {bool reconnect = true}) {
     if (!splitApps.remove(package)) splitApps.add(package);
-    return _save(reconnect: splitMode != SplitMode.off);
+    return _save(reconnect: reconnect && splitMode != SplitMode.off);
   }
 
   Future<void> setTheme(ThemeMode mode) {
@@ -158,6 +159,7 @@ class SettingsStore extends ChangeNotifier {
     final u = update;
     if (u == null || updateProgress != null) return;
     updateError = null;
+    updateNotice = null;
     updateProgress = 0;
     notifyListeners();
     try {
@@ -174,6 +176,8 @@ class SettingsStore extends ChangeNotifier {
             : Vpn.isTv
             ? tr.appUpdateAllowInstallTv
             : tr.appUpdateAllowInstall;
+      } else if (Vpn.isMacOS) {
+        updateNotice = tr.appUpdateMacOpened;
       }
     } on UpdateHashMismatch {
       updateError = tr.appUpdateBadFile;

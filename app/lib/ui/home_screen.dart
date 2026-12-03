@@ -34,11 +34,39 @@ class _HomeScreenState extends State<HomeScreen> {
     return app.subs.isNotEmpty && app.subs.first.id == sub.id;
   }
 
+  Future<void> _addSource() async {
+    final added = await showSourceSheet(context, app.addSource);
+    if (added && mounted) app.showNotice(context.t.subAdded);
+  }
+
   Future<void> _refresh() async {
     final failed = await app.refreshAll();
     if (failed > 0 && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.t.subsRefreshFailed(failed))),
+      app.showNotice(context.t.subsRefreshFailed(failed));
+    }
+  }
+
+  void _scrollToSelected(Server server) {
+    if (app.subs.length > 1 && _subExpanded[server.subscriptionId] == false) {
+      setState(() => _subExpanded[server.subscriptionId] = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = GlobalObjectKey('srv:${server.key}').currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 250),
+            alignment: 0.3,
+          );
+        }
+      });
+      return;
+    }
+    final ctx = GlobalObjectKey('srv:${server.key}').currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 250),
+        alignment: 0.3,
       );
     }
   }
@@ -53,6 +81,12 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             if (app.servers.isNotEmpty)
               IconButton(
+                tooltip: context.t.addSubscription,
+                onPressed: _addSource,
+                icon: const Icon(Icons.add),
+              ),
+            if (app.servers.isNotEmpty)
+              IconButton(
                 tooltip: context.t.refreshSubs,
                 onPressed: app.refreshing ? null : _refresh,
                 icon: app.refreshing
@@ -61,16 +95,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh),
-              ),
-            if (app.servers.isNotEmpty)
-              IconButton(
-                tooltip: context.t.routing,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => RoutingScreen(app: app),
-                  ),
-                ),
-                icon: const Icon(Icons.alt_route),
               ),
             IconButton(
               tooltip: context.t.settings,
@@ -106,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(context.t.noServersHint, textAlign: TextAlign.center),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: () => showSourceSheet(context, app.addSource),
+            onPressed: _addSource,
             icon: const Icon(Icons.add),
             label: Text(context.t.addSubscription),
           ),
@@ -158,10 +182,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _main(BuildContext context) {
     final theme = Theme.of(context);
-    final plates = [for (final s in app.subs) formatSubInfo(s.info, context.t)]
-        .whereType<String>()
-        .toList();
+    final scheme = theme.colorScheme;
     final multipleSubs = app.subs.length > 1;
+    final singleSub = multipleSubs ? null : app.subs.firstOrNull;
+    final singleSubQuota = singleSub == null
+        ? null
+        : formatSubInfo(singleSub.info, context.t);
+    final singleDepleted = singleSub?.info?.isDepleted == true;
+    final selected = app.selection == null
+        ? app.servers.firstOrNull
+        : (app.serverByKey(app.selection!.serverKey) ?? app.servers.firstOrNull);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -169,11 +200,21 @@ class _HomeScreenState extends State<HomeScreen> {
         if (app.update != null &&
             (!app.updateDismissed || app.update!.required))
           UpdatePlate(app: app),
-        for (final p in plates)
+        if (singleSubQuota != null)
           Card(
+            color: singleDepleted ? scheme.errorContainer : null,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(p, textAlign: TextAlign.center),
+              child: Text(
+                singleSubQuota,
+                style: singleDepleted
+                    ? TextStyle(
+                        color: scheme.onErrorContainer,
+                        fontWeight: FontWeight.w600,
+                      )
+                    : null,
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         if (app.status.state == VpnState.blocked) _BlockedPlate(app: app),
@@ -181,7 +222,44 @@ class _HomeScreenState extends State<HomeScreen> {
         _ConnectButton(status: app.status, onPressed: app.toggle),
         const SizedBox(height: 12),
         StatusLine(app: app),
-        const SizedBox(height: 16),
+        if (selected != null) ...[
+          const SizedBox(height: 6),
+          Center(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _scrollToSelected(selected),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${selected.displayLabel} · ${selected.inbound.protocolBadge}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
         Center(
           child: OutlinedButton.icon(
             onPressed: () => _pickMode(context),
@@ -214,6 +292,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _SubscriptionSpoiler(
               key: ValueKey('sub:${sub.id}'),
               title: sub.displayTitle,
+              quota: formatSubInfo(sub.info, context.t),
+              depleted: sub.info?.isDepleted == true,
               count: app.servers
                   .where((s) => s.subscriptionId == sub.id)
                   .length,
@@ -227,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   subId: sub.id,
                 ))
                   _InboundCard(
-                    key: ValueKey(server.key),
+                    key: GlobalObjectKey('srv:${server.key}'),
                     app: app,
                     server: server,
                   ),
@@ -239,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
               subId: sub.id,
             ))
               _InboundCard(
-                key: ValueKey(server.key),
+                key: GlobalObjectKey('srv:${server.key}'),
                 app: app,
                 server: server,
               ),
@@ -248,7 +328,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// WL-1: 🟢 / 🔴 / ⚪ with a short explanation on tap.
+/// WL-1: shown only when there is a network problem (whitelists or no internet);
+/// hidden when the physical internet is open so it doesn't confuse users when RK-blocked sites need VPN.
 class _NetIndicator extends StatelessWidget {
   const _NetIndicator({required this.app});
 
@@ -256,16 +337,21 @@ class _NetIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = app.netState;
+    if (state == null || state == NetState.open) return const SizedBox.shrink();
     final t = context.t;
-    final (color, label, hint) = switch (app.netState) {
-      NetState.open => (Colors.green.shade400, t.netOpen, t.netOpenHint),
+    final (color, label, hint) = switch (state) {
       NetState.whitelist => (
         Colors.red.shade400,
         t.netWhitelist,
         t.netWhitelistHint,
       ),
-      NetState.unknown => (Colors.grey, t.netUnknown, t.netUnknownHint),
-      null => (Colors.grey, t.netChecking, t.netCheckingHint),
+      NetState.unknown => (
+        Colors.orange.shade400,
+        t.netUnknown,
+        t.netUnknownHint,
+      ),
+      NetState.open => (Colors.green.shade400, t.netOpen, t.netOpenHint),
     };
     return Align(
       alignment: Alignment.centerLeft,
@@ -331,6 +417,16 @@ class UpdatePlate extends StatelessWidget {
             if (notes.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(notes, style: theme.textTheme.bodySmall),
+            ],
+            if (app.updateNotice != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                app.updateNotice!,
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
             if (app.updateError != null) ...[
               const SizedBox(height: 4),
@@ -424,23 +520,51 @@ class _ConnectButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final on = status.isOn;
+    final t = context.t;
+    final connecting = status.state == VpnState.connecting;
+    final connected = status.state == VpnState.connected;
+    final blocked = status.state == VpnState.blocked;
+    final (bg, fg, label) = switch (true) {
+      _ when connected => (scheme.primary, scheme.onPrimary, t.disconnect),
+      _ when connecting => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+        t.cancelConnect,
+      ),
+      _ when blocked => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        t.disconnect,
+      ),
+      _ => (scheme.surfaceContainerHighest, scheme.onSurface, t.connect),
+    };
     return Center(
       child: SizedBox.square(
-        dimension: 160,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            shape: const CircleBorder(),
-            backgroundColor: on
-                ? scheme.primary
-                : scheme.surfaceContainerHighest,
-            foregroundColor: on ? scheme.onPrimary : scheme.onSurface,
-          ),
-          onPressed: onPressed,
-          child: Text(
-            on ? context.t.disconnect : context.t.connect,
-            textAlign: TextAlign.center,
-          ),
+        dimension: 172,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (connecting)
+              SizedBox.square(
+                dimension: 170,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: scheme.primary,
+                ),
+              ),
+            SizedBox.square(
+              dimension: 160,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  shape: const CircleBorder(),
+                  backgroundColor: bg,
+                  foregroundColor: fg,
+                ),
+                onPressed: onPressed,
+                child: Text(label, textAlign: TextAlign.center),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -462,7 +586,8 @@ class StatusLine extends StatelessWidget {
     final t = context.t;
     final title = switch (s.state) {
       VpnState.disconnected => t.stateDisconnected,
-      VpnState.connecting => t.stateConnecting,
+      VpnState.connecting =>
+        s.error != null ? '${t.stateConnecting} (${s.error})' : t.stateConnecting,
       VpnState.connected =>
         s.since == null
             ? t.stateConnected
@@ -507,6 +632,8 @@ class _SubscriptionSpoiler extends StatelessWidget {
   const _SubscriptionSpoiler({
     super.key,
     required this.title,
+    required this.quota,
+    required this.depleted,
     required this.count,
     required this.expanded,
     required this.pinging,
@@ -516,6 +643,8 @@ class _SubscriptionSpoiler extends StatelessWidget {
   });
 
   final String title;
+  final String? quota;
+  final bool depleted;
   final int count;
   final bool expanded;
   final bool pinging;
@@ -534,6 +663,14 @@ class _SubscriptionSpoiler extends StatelessWidget {
         onExpansionChanged: onChanged,
         tilePadding: const EdgeInsets.symmetric(horizontal: 4),
         childrenPadding: const EdgeInsets.only(bottom: 4),
+        subtitle: quota == null
+            ? null
+            : Text(
+                quota!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: depleted ? scheme.error : scheme.onSurfaceVariant,
+                ),
+              ),
         title: Row(
           children: [
             Expanded(
@@ -640,24 +777,24 @@ class _InboundCard extends StatelessWidget {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  child: Row(
                     children: [
-                      Text(
-                        server.name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              server.name,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
                               inbound.transport,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
@@ -665,18 +802,28 @@ class _InboundCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (pinging)
+                        const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          const SizedBox(width: 8),
-                          if (pinging)
-                            const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          else if (pingText.isNotEmpty)
-                            Container(
+                        )
+                      else if (pingText.isNotEmpty)
+                        Tooltip(
+                          message: t.check,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => app.pingServer(server),
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
+                                horizontal: 8,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
                                 color: (pingColor ?? scheme.onSurfaceVariant)
@@ -691,8 +838,17 @@ class _InboundCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          tooltip: t.check,
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 18,
+                          color: scheme.onSurfaceVariant,
+                          onPressed: () => app.pingServer(server),
+                          icon: const Icon(Icons.speed),
+                        ),
                     ],
                   ),
                 ),

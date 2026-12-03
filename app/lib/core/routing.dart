@@ -302,10 +302,7 @@ class RoutingSettings {
     this.ads = true,
     this.bypassBittorrent = true,
     this.blockQuic = true,
-    this.directLanIp = true,
-    this.directLanDomains = true,
-    this.bypassRuDomains = false,
-    this.bypassRuIp = false,
+    this.directLan = true,
     Map<String, ServiceState>? services,
     List<String>? proxySites,
     List<String>? directSites,
@@ -319,16 +316,22 @@ class RoutingSettings {
   bool country;
   bool ads;
 
-  /// Built-in V2Box-style quick routing toggles.
+  /// Quick routing toggles.
   bool bypassBittorrent;
   bool blockQuic;
-  bool directLanIp;
-  bool directLanDomains;
-  bool bypassRuDomains;
-  bool bypassRuIp;
+  bool directLan;
 
   final Map<String, ServiceState> services;
   final List<String> proxySites, directSites;
+
+  int get customCount =>
+      services.length +
+      proxySites.length +
+      directSites.length +
+      (ads ? 0 : 1) +
+      (bypassBittorrent ? 0 : 1) +
+      (blockQuic ? 0 : 1) +
+      (directLan ? 0 : 1);
 
   Map<String, dynamic> toJson() => {
     'mode': modeId,
@@ -336,10 +339,7 @@ class RoutingSettings {
     'ads': ads,
     'bypassBittorrent': bypassBittorrent,
     'blockQuic': blockQuic,
-    'directLanIp': directLanIp,
-    'directLanDomains': directLanDomains,
-    'bypassRuDomains': bypassRuDomains,
-    'bypassRuIp': bypassRuIp,
+    'directLan': directLan,
     'services': {for (final e in services.entries) e.key: e.value.name},
     'proxy': proxySites,
     'direct': directSites,
@@ -351,10 +351,8 @@ class RoutingSettings {
     ads: j['ads'] as bool? ?? true,
     bypassBittorrent: j['bypassBittorrent'] as bool? ?? true,
     blockQuic: j['blockQuic'] as bool? ?? true,
-    directLanIp: j['directLanIp'] as bool? ?? true,
-    directLanDomains: j['directLanDomains'] as bool? ?? true,
-    bypassRuDomains: j['bypassRuDomains'] as bool? ?? false,
-    bypassRuIp: j['bypassRuIp'] as bool? ?? false,
+    directLan:
+        j['directLan'] as bool? ?? j['directLanIp'] as bool? ?? true,
     services: {
       for (final e in (j['services'] as Map? ?? const {}).entries)
         '${e.key}': ?ServiceState.parse('${e.value}'),
@@ -426,6 +424,7 @@ const _privateCidrs = [
 /// [modeName] labels the mode's rules in [BuiltRouting.descriptions] (default: the profile name).
 BuiltRouting buildRouting({
   required RoutingProfile profile,
+  String? modeId,
   String? modeName,
   required RoutingSettings user,
   required Map<String, ServiceState> serviceDefaults,
@@ -505,18 +504,10 @@ BuiltRouting buildRouting({
     });
     descriptions.add(tr.ruleBlock('UDP 443 (QUIC)'));
   }
-  if (user.directLanIp) {
-    add(
-      const [],
-      [..._privateCidrs, 'geoip:private'],
-      'direct',
-      tr.ruleDirect(tr.ruleLocal),
-    );
-  }
-  if (user.directLanDomains) {
+  if (user.directLan) {
     add(
       const ['geosite:private'],
-      const [],
+      [..._privateCidrs, 'geoip:private'],
       'direct',
       tr.ruleDirect(tr.ruleLocal),
     );
@@ -570,24 +561,6 @@ BuiltRouting buildRouting({
     );
   }
 
-  // 4b. Explicit Russia bypass toggles (apply even in "Everything via VPN").
-  if (user.bypassRuDomains) {
-    add(
-      const ['geosite:category-ru'],
-      const [],
-      'direct',
-      tr.ruleDirect('geosite:category-ru'),
-    );
-  }
-  if (user.bypassRuIp) {
-    add(
-      const [],
-      const ['geoip:ru'],
-      'direct',
-      tr.ruleDirect('geoip:ru'),
-    );
-  }
-
   // 5. Mode (subscription profile), in its RouteOrder.
   final mode = tr.ruleMode(modeName ?? profile.name);
   for (final group in profile.routeOrder.split('-')) {
@@ -606,8 +579,13 @@ BuiltRouting buildRouting({
     }
   }
 
-  // 6. Country rules.
-  if (user.country) {
+  // 6. Country rules (skipped in pure "Everything via VPN" mode so all traffic really uses the tunnel).
+  final isPureAllVpn =
+      modeId == 'all' ||
+      (profile.globalProxy &&
+          profile.directSites.isEmpty &&
+          profile.proxySites.isEmpty);
+  if (user.country && !isPureAllVpn) {
     add(
       const ['geosite:ru-available-only-inside'],
       const [],
@@ -662,14 +640,35 @@ BuiltRouting buildRouting({
   return BuiltRouting(rules, descriptions, dns, profile.domainStrategy);
 }
 
-/// "Куда пойдёт сайт" (RT-9): first matching domain rule for [host].
-/// IP-only rules are skipped: they are decided by the resolved address at connect time.
+bool _ipMatchesEntry(InternetAddress addr, String entry) {
+  if (entry.startsWith('geoip:')) return false;
+  final parts = entry.split('/');
+  final target = InternetAddress.tryParse(parts.first);
+  if (target == null || target.type != addr.type) return false;
+  if (parts.length == 1) return addr == target;
+  final bits = int.tryParse(parts[1]);
+  if (bits == null) return false;
+  final a = addr.rawAddress, b = target.rawAddress;
+  final fullBytes = bits ~/ 8;
+  for (var i = 0; i < fullBytes; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  final rem = bits % 8;
+  if (rem > 0) {
+    final mask = (0xFF << (8 - rem)) & 0xFF;
+    if ((a[fullBytes] & mask) != (b[fullBytes] & mask)) return false;
+  }
+  return true;
+}
+
+/// "Куда пойдёт сайт" (RT-9): first matching domain or explicit IP/CIDR rule for [host].
 Future<(String outbound, String rule)> explainRoute(
   BuiltRouting routing,
   Geo geo,
   String host,
 ) async {
   host = host.toLowerCase();
+  final parsedIp = InternetAddress.tryParse(host.split('/').first);
   Future<bool> matches(String entry) async {
     if (entry.startsWith('domain:')) {
       final d = entry.substring(7);
@@ -700,10 +699,21 @@ Future<(String outbound, String rule)> explainRoute(
   for (var i = 0; i < routing.rules.length; i++) {
     final rule = routing.rules[i];
     if (rule['inboundTag'] != null) continue;
-    // Skip protocol-only (e.g. bittorrent) and port-only (e.g. udp:443) rules when explaining a domain.
+    // Skip protocol-only (e.g. bittorrent) and port-only (e.g. udp:443) rules when explaining a domain/IP.
     if (rule['protocol'] != null || rule['port'] != null) continue;
     final out = rule['outboundTag'] as String;
     if (rule['network'] != null) return (out, routing.descriptions[i]);
+    if (parsedIp != null) {
+      final ipList = rule['ip'] as List?;
+      if (ipList != null) {
+        for (final entry in ipList) {
+          if (_ipMatchesEntry(parsedIp, '$entry')) {
+            return (out, routing.descriptions[i]);
+          }
+        }
+      }
+      continue;
+    }
     final list = rule['domain'] as List?;
     if (list == null) continue;
     for (final entry in list) {

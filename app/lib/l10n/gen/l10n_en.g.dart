@@ -31,10 +31,16 @@ class LEn extends L {
 
   @override
   String get noServersHint =>
-      'Add a subscription link or a vless:// / hy2:// key';
+      'Add a subscription link, key (vless://, hy2://, vpn://) or JSON';
 
   @override
   String get addSubscription => 'Add subscription';
+
+  @override
+  String get subAdded => 'Source added';
+
+  @override
+  String get subUpdated => 'Subscription updated';
 
   @override
   String get setupRouting => 'Routing settings';
@@ -59,7 +65,7 @@ class LEn extends L {
       'Your carrier only lets approved sites through. VPN servers abroad are unreachable right now — connect to Wi-Fi.';
 
   @override
-  String get netUnknown => 'Couldn\'t tell';
+  String get netUnknown => 'Couldn\'t check network';
 
   @override
   String get netUnknownHint =>
@@ -93,6 +99,9 @@ class LEn extends L {
   String get disconnect => 'Disconnect';
 
   @override
+  String get cancelConnect => 'Cancel';
+
+  @override
   String get stateDisconnected => 'Disconnected';
 
   @override
@@ -121,26 +130,7 @@ class LEn extends L {
   String get auto => 'Auto';
 
   @override
-  String autoWith(String name) {
-    return 'Auto · $name';
-  }
-
-  @override
-  String inboundsCount(int count) {
-    return '$count inb.';
-  }
-
-  @override
   String get check => 'Check';
-
-  @override
-  String get collapse => 'Collapse';
-
-  @override
-  String get inbounds => 'Inbounds';
-
-  @override
-  String get autoInboundHint => 'inbound with the best ping';
 
   @override
   String get serverNotResponding =>
@@ -166,6 +156,16 @@ class LEn extends L {
 
   @override
   String get errNoServersInLink => 'no supported servers in the link';
+
+  @override
+  String get errMacAdminCancelled => 'administrator authorization cancelled';
+
+  @override
+  String get errMacCoreMissing =>
+      'Lazeyka core binary not found — reinstall the app';
+
+  @override
+  String get errMacCoreStart => 'failed to start Lazeyka core';
 
   @override
   String get keyName => 'Key';
@@ -254,7 +254,12 @@ class LEn extends L {
   String get fineTuning => 'Fine-tuning';
 
   @override
-  String get fineTuningHint => 'Services, your sites, ads, rules for Russia';
+  String get fineTuningHint => 'Services, your sites, ads and system rules';
+
+  @override
+  String fineTuningActive(int count) {
+    return 'Custom overrides: $count';
+  }
 
   @override
   String get rules => 'Rules';
@@ -267,25 +272,32 @@ class LEn extends L {
       'Blocked sites via VPN, Russia-only sites (banks, Gosuslugi) direct';
 
   @override
+  String get countryRulesOffInAll => 'Inactive in “Everything via VPN” mode';
+
+  @override
   String get blockAds => 'Block ads';
 
   @override
-  String get bypassBittorrent => 'Bypass BitTorrent';
+  String get blockAdsHint => 'Ad domains and trackers are blocked';
 
   @override
-  String get blockQuic => 'Block UDP 443 (QUIC)';
+  String get bypassBittorrent => 'Torrents direct';
 
   @override
-  String get directLanIp => 'Direct LAN IP';
+  String get bypassBittorrentHint =>
+      'BitTorrent bypasses the VPN at full speed';
 
   @override
-  String get directLanDomains => 'Direct LAN domains';
+  String get blockQuic => 'Block QUIC (UDP 443)';
 
   @override
-  String get bypassRuDomains => 'Bypass Russia domains';
+  String get blockQuicHint => 'Helps YouTube and websites load without stalls';
 
   @override
-  String get bypassRuIp => 'Bypass Russia IP';
+  String get directLan => 'Local network direct';
+
+  @override
+  String get directLanHint => 'Router, printers and home devices';
 
   @override
   String get services => 'Services';
@@ -317,20 +329,43 @@ class LEn extends L {
   String get update => 'Update';
 
   @override
-  String get resetRouting => 'Reset to subscription settings';
+  String get resetRouting => 'Reset routing settings';
 
   @override
   String get resetRoutingTitle => 'Reset settings?';
 
   @override
   String get resetRoutingBody =>
-      'Your services and “My sites” will be removed, and the mode will go back to the subscription\'s.';
+      'Mode, rule toggles, services and “My sites” will return to defaults.';
 
   @override
   String get cancel => 'Cancel';
 
   @override
   String get reset => 'Reset';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get renameSubTitle => 'Name';
+
+  @override
+  String siteRemoved(String site) {
+    return 'Removed $site';
+  }
+
+  @override
+  String get routeToVpn => 'Route via VPN';
+
+  @override
+  String get routeDirect => 'Route direct';
 
   @override
   String get directShort => 'Direct';
@@ -380,6 +415,9 @@ class LEn extends L {
   String get tunHint => 'TUN: all of the computer\'s traffic';
 
   @override
+  String get tunHintMac => 'TUN: all Mac traffic (asks for admin password)';
+
+  @override
   String get proxy => 'Proxy';
 
   @override
@@ -397,6 +435,13 @@ class LEn extends L {
   String splitIncludeCount(int count) {
     return 'only selected ($count)';
   }
+
+  @override
+  String get splitWindowsHint =>
+      'Showing running apps. Launch the app you need and refresh the list';
+
+  @override
+  String get splitSelectAtLeastOne => 'Select at least one app';
 
   @override
   String get killSwitchHintProxy => 'Unavailable in system proxy mode';
@@ -429,6 +474,12 @@ class LEn extends L {
 
   @override
   String get sendLogsHint => 'Keys and subscription addresses are hidden';
+
+  @override
+  String get logsSaved => 'Logs saved to file';
+
+  @override
+  String get copied => 'Copied to clipboard';
 
   @override
   String get version => 'Version';
@@ -481,7 +532,7 @@ class LEn extends L {
   }
 
   @override
-  String get sourceHint => 'https://… or vless:// / hy2:// / ss://';
+  String get sourceHint => 'https://…, vless:// / hy2:// / vpn:// key or JSON';
 
   @override
   String get paste => 'Paste';
@@ -598,6 +649,10 @@ class LEn extends L {
   String get appUpdateCancelled => 'Installation cancelled';
 
   @override
+  String get appUpdateMacOpened =>
+      'Disk image opened in Finder — drag Lazeyka to Applications';
+
+  @override
   String get scanQr => 'Scan QR code';
 
   @override
@@ -608,11 +663,8 @@ class LEn extends L {
       'Turn on Lazeyka in the \"Install unknown apps\" list. Android will close Lazeyka: open it again and press Update';
 
   @override
-  String get tvSettingsHint => 'Other settings are in Lazeyka on your phone';
-
-  @override
-  String get tvNoServersHint =>
-      'Add a subscription link. You can dictate it with the remote\'s voice button';
+  String get tvSettingsHint =>
+      'Per-site and advanced rules are available on phone and desktop';
 
   @override
   String get tvPageTitle => 'Subscription for Lazeyka on your TV';
@@ -691,6 +743,13 @@ class LEn extends L {
   @override
   String get autostartHint =>
       'Lazeyka waits in the tray and doesn\'t turn the VPN on by itself';
+
+  @override
+  String get autostartMac => 'Open at login';
+
+  @override
+  String get autostartHintMac =>
+      'Lazeyka waits in the menu bar and doesn\'t turn the VPN on';
 
   @override
   String sendToTvFailed(String error) {

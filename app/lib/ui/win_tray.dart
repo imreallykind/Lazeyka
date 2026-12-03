@@ -1,14 +1,17 @@
 import 'dart:convert';
 
 import '../app_state.dart';
+import '../core/models.dart';
 import '../core/vpn.dart';
 import '../core/win_shell.dart';
 import '../l10n/l10n.dart';
 
-/// 1.0-TZ WIN-1: the tray icon follows the VPN state; its menu connects,
-/// disconnects, opens the window and quits.
+/// Desktop tray / menu bar controller (Windows system tray & macOS menu bar):
+/// follows the VPN state, connects/disconnects, switches servers, opens the window and quits cleanly.
 class WinTray {
   WinTray(this.app);
+
+  static const _maxTrayServers = 8;
 
   final AppState app;
   String? _shown;
@@ -17,6 +20,16 @@ class WinTray {
     WinShell.onTrayMenu(_onMenu);
     app.addListener(_update);
     _update();
+  }
+
+  List<Server> _quickServers(Server? selected) {
+    final ordered = app.orderedServers(app.servers);
+    if (ordered.length <= _maxTrayServers) return ordered;
+    final top = ordered.take(_maxTrayServers).toList();
+    if (selected != null && !top.any((s) => s.key == selected.key)) {
+      top[top.length - 1] = selected;
+    }
+    return top;
   }
 
   void _update() {
@@ -34,10 +47,11 @@ class WinTray {
       _ => t.stateDisconnected,
     };
     final selected = app.selection == null
-        ? null
-        : app.serverByKey(app.selection!.serverKey);
-    final server = selected == null ? '' : '${selected.flag} ${selected.name}';
+        ? app.servers.firstOrNull
+        : (app.serverByKey(app.selection!.serverKey) ?? app.servers.firstOrNull);
+    final server = selected == null ? '' : selected.displayLabel;
     final line = server.isEmpty ? status : '$status · $server';
+    final quick = _quickServers(selected);
     final items = [
       TrayItem('status', line, enabled: false),
       TrayItem(
@@ -45,6 +59,15 @@ class WinTray {
         app.status.isOn ? t.disconnect : t.connect,
         enabled: app.servers.isNotEmpty,
       ),
+      if (quick.length > 1) ...[
+        const TrayItem.separator(),
+        for (final s in quick)
+          TrayItem(
+            'select:${s.key}',
+            '${s.key == selected?.key ? '✓ ' : '   '}${s.displayLabel} (${s.inbound.protocolBadge})',
+          ),
+      ],
+      const TrayItem.separator(),
       TrayItem('open', t.trayOpen),
       const TrayItem.separator(),
       TrayItem('quit', t.trayQuit),
@@ -62,14 +85,23 @@ class WinTray {
   }
 
   Future<void> _onMenu(String id) async {
+    if (id.startsWith('select:')) {
+      final key = id.substring(7);
+      final s = app.serverByKey(key);
+      if (s != null) {
+        await app.select(Selection(s.key, s.inbound.tag));
+        if (!app.status.isOn) await app.connect();
+      }
+      return;
+    }
     switch (id) {
       case 'toggle':
         await app.toggle();
       case 'open':
         await WinShell.show();
       case 'quit':
-        // The VPN would stay on with no window to turn it off.
-        if (app.status.isOn) await Vpn.disconnect();
+        // Shut down the VPN / daemon so it never stays active after quitting.
+        await Vpn.shutdown();
         await WinShell.quit();
     }
   }
