@@ -22,6 +22,9 @@ bash "$ROOT/core/awg/prepare.sh" "$OUT/libXray"
 # "local": then it uses ../Xray-core, which is the patched copy.
 ln -sfn awg/xray-core "$OUT/Xray-core"
 
+# Concurrent warm HTTP ping stream exported via gomobile (core/android/ping_stream.go).
+cp "$ROOT/core/android/ping_stream.go" "$OUT/libXray/ping_stream.go"
+
 cd "$OUT/libXray"
 python3 build/main.py android local
 

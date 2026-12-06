@@ -9,6 +9,8 @@ on:
     paths:
       - app/**
       - core/build-android.sh
+      - core/android/**
+      - core/awg/**
       - .github/workflows/android.yml
   workflow_dispatch:
 

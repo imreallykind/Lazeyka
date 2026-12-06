@@ -11,6 +11,7 @@ class AndroidVpnBackend extends VpnBackend {
   static const _methods = MethodChannel('lazeyka/vpn');
   static const _events = EventChannel('lazeyka/vpn/state');
   static const _network = EventChannel('lazeyka/network');
+  static const _ping = EventChannel('lazeyka/ping');
 
   @override
   Stream<VpnStatus> get states =>
@@ -50,6 +51,27 @@ class AndroidVpnBackend extends VpnBackend {
             ? PingResult((r['delay'] as num).toInt())
             : PingResult(null, r['error'] as String?),
     ];
+  }
+
+  @override
+  Stream<(int index, PingResult result)> pingStream(
+    List<Map<String, dynamic>> outbounds,
+  ) async* {
+    if (outbounds.isEmpty) return;
+    final stream = _ping.receiveBroadcastStream({
+      'outbounds': [for (final o in outbounds) jsonEncode(o)],
+    });
+    await for (final event in stream) {
+      if (event is! String || event.isEmpty) continue;
+      try {
+        final r = (jsonDecode(event) as Map).cast<String, dynamic>();
+        final idx = (r['index'] as num).toInt();
+        final res = r['success'] == true
+            ? PingResult((r['delay'] as num).toInt())
+            : PingResult(null, r['error'] as String?);
+        yield (idx, res);
+      } catch (_) {}
+    }
   }
 
   @override

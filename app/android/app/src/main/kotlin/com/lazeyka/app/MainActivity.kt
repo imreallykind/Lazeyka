@@ -203,6 +203,51 @@ class MainActivity : FlutterActivity() {
             override fun onCancel(arguments: Any?) = stopNetworkCallback()
         })
 
+        EventChannel(messenger, "lazeyka/ping").setStreamHandler(object : EventChannel.StreamHandler {
+            @Volatile
+            private var active = false
+
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                active = true
+                val args = arguments as? Map<*, *>
+                val outbounds = (args?.get("outbounds") as? List<*>)?.map { it.toString() }.orEmpty()
+                val configs = JSONArray()
+                outbounds.forEach { outbound ->
+                    configs.put(
+                        JSONObject().put(
+                            "xrayJson",
+                            JSONObject().put("outbounds", JSONArray().put(JSONObject(outbound))).toString()
+                        )
+                    )
+                }
+                val payload = JSONObject()
+                    .put("configs", configs)
+                    .put("timeout", PING_TIMEOUT_SECONDS)
+                    .put("url", PING_URL)
+                    .put("concurrency", 16)
+                    .toString()
+                worker.execute {
+                    runCatching {
+                        libXray.LibXray.pingStream(payload, object : libXray.PingCallback {
+                            override fun onResult(line: String?) {
+                                if (!active || line.isNullOrEmpty()) return
+                                main.post {
+                                    if (active) events.success(line)
+                                }
+                            }
+                        })
+                    }
+                    main.post {
+                        if (active) events.endOfStream()
+                    }
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                active = false
+            }
+        })
+
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }
