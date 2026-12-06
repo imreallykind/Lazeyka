@@ -40,6 +40,8 @@ func main() {
 		switch os.Args[1] {
 		case "invoke":
 			err = invoke()
+		case "ping-stream":
+			err = pingStream()
 		case "install":
 			err = installService()
 		case "uninstall":

@@ -270,34 +270,34 @@ class ConnectionController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      for (var start = 0; start < list.length; start += Vpn.pingBatchSize) {
-        final chunk = list.skip(start).take(Vpn.pingBatchSize).toList();
-        final inbounds = [for (final s in chunk) s.inbound];
-        try {
-          await _resolveEndpoints(inbounds);
-          final results = await Vpn.ping([
-            for (final i in inbounds) withEndpointIps(i.outbound, _endpointIps),
-          ]);
-          for (var k = 0; k < chunk.length; k++) {
-            final s = chunk[k];
-            _pings['${s.key}|${s.inbound.tag}'] =
-                k < results.length ? results[k] : const PingResult(null);
-            _pingedAt[s.key] = DateTime.now();
-            _pinging.remove(s.key);
-          }
-        } catch (_) {
-          for (final s in chunk) {
-            _pings['${s.key}|${s.inbound.tag}'] = const PingResult(null);
-            _pinging.remove(s.key);
-          }
-        }
-        // Trigger immediate live re-sort after every batch.
+      final inbounds = [for (final s in list) s.inbound];
+      await _resolveEndpoints(inbounds);
+      final outbounds = [
+        for (final i in inbounds) withEndpointIps(i.outbound, _endpointIps),
+      ];
+      await for (final (idx, res) in Vpn.pingStream(outbounds)) {
+        if (idx < 0 || idx >= list.length) continue;
+        final s = list[idx];
+        _pings['${s.key}|${s.inbound.tag}'] = res;
+        _pingedAt[s.key] = DateTime.now();
+        _pinging.remove(s.key);
+        // Live re-sort immediately as each individual inbound replies.
         notifyListeners();
+      }
+    } catch (_) {
+      for (final s in list) {
+        if (_pinging.contains(s.key)) {
+          _pings['${s.key}|${s.inbound.tag}'] = const PingResult(null);
+        }
       }
     } finally {
       for (final s in list) {
-        _pinging.remove(s.key);
+        if (_pinging.remove(s.key) &&
+            !_pings.containsKey('${s.key}|${s.inbound.tag}')) {
+          _pings['${s.key}|${s.inbound.tag}'] = const PingResult(null);
+        }
       }
+      notifyListeners();
     }
   }
 

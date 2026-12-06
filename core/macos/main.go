@@ -72,6 +72,8 @@ func main() {
 	switch os.Args[1] {
 	case "invoke":
 		err = invoke()
+	case "ping-stream":
+		err = pingStream()
 	case "serve":
 		err = serve(os.Args[2:])
 	default:

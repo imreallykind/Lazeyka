@@ -250,6 +250,49 @@ class MacosVpnBackend extends VpnBackend {
   }
 
   @override
+  Stream<(int index, PingResult result)> pingStream(
+    List<Map<String, dynamic>> outbounds,
+  ) async* {
+    if (outbounds.isEmpty) return;
+    final payload = jsonEncode({
+      'configs': [
+        for (final o in outbounds)
+          {
+            'xrayJson': jsonEncode({
+              'outbounds': [o],
+            }),
+          },
+      ],
+      'timeout': 4,
+      'url': 'http://www.gstatic.com/generate_204',
+      'concurrency': 20,
+    });
+    final proc = await Process.start(_coreBinary, ['ping-stream']);
+    proc.stdin.add(utf8.encode(payload));
+    await proc.stdin.close();
+    unawaited(proc.stderr.drain<void>());
+    try {
+      await for (final line
+          in proc.stdout
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
+        if (line.trim().isEmpty) continue;
+        try {
+          final r = (jsonDecode(line) as Map).cast<String, dynamic>();
+          final idx = (r['index'] as num).toInt();
+          final res = r['success'] == true
+              ? PingResult((r['delay'] as num).toInt())
+              : PingResult(null, r['error'] as String?);
+          yield (idx, res);
+        } catch (_) {}
+      }
+      await proc.exitCode;
+    } finally {
+      proc.kill();
+    }
+  }
+
+  @override
   Future<void> connect(String session, {required bool systemProxy}) async {
     _ensurePolling();
     await _rotateCoreLog();

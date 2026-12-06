@@ -92,6 +92,10 @@ class Vpn {
   static Future<List<PingResult>> ping(List<Map<String, dynamic>> outbounds) =>
       backend.ping(outbounds);
 
+  static Stream<(int index, PingResult result)> pingStream(
+    List<Map<String, dynamic>> outbounds,
+  ) => backend.pingStream(outbounds);
+
   static Future<void> connect(
     Map<String, dynamic> xrayConfig, {
     required bool killSwitch,

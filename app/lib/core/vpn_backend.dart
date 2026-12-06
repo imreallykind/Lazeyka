@@ -19,6 +19,29 @@ abstract class VpnBackend {
   /// Real delay through each outbound (HTTP 204 probe), at most [Vpn.pingBatchSize].
   Future<List<PingResult>> ping(List<Map<String, dynamic>> outbounds);
 
+  /// Streams ping results as they arrive. Desktop backends ping all outbounds
+  /// concurrently and yield each result immediately; mobile falls back to batches.
+  Stream<(int index, PingResult result)> pingStream(
+    List<Map<String, dynamic>> outbounds,
+  ) async* {
+    for (var start = 0; start < outbounds.length; start += Vpn.pingBatchSize) {
+      final chunk = outbounds.skip(start).take(Vpn.pingBatchSize).toList();
+      try {
+        final results = await ping(chunk);
+        for (var k = 0; k < chunk.length; k++) {
+          yield (
+            start + k,
+            k < results.length ? results[k] : const PingResult(null),
+          );
+        }
+      } catch (_) {
+        for (var k = 0; k < chunk.length; k++) {
+          yield (start + k, const PingResult(null));
+        }
+      }
+    }
+  }
+
   Future<void> connect(String session, {required bool systemProxy});
 
   Future<void> disconnect();

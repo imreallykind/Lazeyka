@@ -37,7 +37,7 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_VPN = 1
         private const val PREFS = "lazeyka"
         private const val PING_URL = "http://www.gstatic.com/generate_204"
-        private const val PING_TIMEOUT_SECONDS = 5
+        private const val PING_TIMEOUT_SECONDS = 3
     }
 
     private val worker = Executors.newSingleThreadExecutor()

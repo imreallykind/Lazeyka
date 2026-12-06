@@ -21,6 +21,8 @@ class WinVpn {
 
   static String get _svc => '$_exeDir\\lazeyka-svc.exe';
 
+  static String get serviceExe => _svc;
+
   static String get filesDir =>
       '${Platform.environment['LOCALAPPDATA']}\\Lazeyka';
 

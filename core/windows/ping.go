@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -25,8 +26,71 @@ type pingBatchPayload struct {
 	Configs []struct {
 		XrayJSON string `json:"xrayJson"`
 	} `json:"configs"`
-	Timeout int    `json:"timeout"`
-	URL     string `json:"url"`
+	Timeout     int    `json:"timeout"`
+	URL         string `json:"url"`
+	Concurrency int    `json:"concurrency"`
+}
+
+type pingStreamLine struct {
+	Index   int    `json:"index"`
+	Success bool   `json:"success"`
+	Delay   int64  `json:"delay,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// pingStream reads a pingBatchPayload from stdin, pings every outbound
+// concurrently (bounded by Concurrency, default 20), and writes one NDJSON
+// line to stdout as each outbound finishes.
+func pingStream() error {
+	out := os.Stdout
+	os.Stdout = os.Stderr
+	raw, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return err
+	}
+	var p pingBatchPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return err
+	}
+	timeout := time.Duration(p.Timeout) * time.Second
+	if timeout <= 0 {
+		timeout = 4 * time.Second
+	}
+	targetURL := p.URL
+	if targetURL == "" {
+		targetURL = "http://www.gstatic.com/generate_204"
+	}
+	concurrency := p.Concurrency
+	if concurrency <= 0 {
+		concurrency = 20
+	}
+
+	sem := make(chan struct{}, concurrency)
+	var outMu sync.Mutex
+	var wg sync.WaitGroup
+	for i, item := range p.Configs {
+		wg.Add(1)
+		go func(idx int, cfgJSON string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			delay, err := warmPingOne(cfgJSON, targetURL, timeout)
+			line := pingStreamLine{Index: idx}
+			if err != nil {
+				line.Error = err.Error()
+			} else {
+				line.Success = true
+				line.Delay = delay
+			}
+			b, _ := json.Marshal(line)
+			b = append(b, '\n')
+			outMu.Lock()
+			_, _ = out.Write(b)
+			outMu.Unlock()
+		}(i, item.XrayJSON)
+	}
+	wg.Wait()
+	return nil
 }
 
 type pingItemResult struct {
