@@ -388,30 +388,34 @@ class ConnectionController extends ChangeNotifier {
     return InboundKind.androidTun;
   }
 
-  Map<String, dynamic> _config(Inbound inbound) => buildXrayConfig(
-    withEndpointIps(inbound.outbound, _endpointIps),
-    routing: routing.buildCurrentRouting(),
-    geoDir: routing.geo.dir,
-    logDir: _logDir,
-    inbound: _inboundKind,
-    serverHosts: _serverHosts(),
-    bypassProcesses:
-        Vpn.isWindows &&
-            settings.splitMode == SplitMode.exclude &&
-            settings.splitApps.isNotEmpty
-        ? settings.splitApps.toList()
-        : const [],
-    onlyProcesses:
-        Vpn.isWindows &&
-            settings.splitMode == SplitMode.include &&
-            settings.splitApps.isNotEmpty
-        ? settings.splitApps.toList()
-        : const [],
-    alternatives: [
-      for (final i in _autoAlternatives(inbound))
-        withEndpointIps(i.outbound, _endpointIps),
-    ],
-  );
+  Map<String, dynamic> _config(Inbound inbound) {
+    final useProcessSplit =
+        Vpn.isWindows || (Vpn.isMacOS && !settings.systemProxy);
+    return buildXrayConfig(
+      withEndpointIps(inbound.outbound, _endpointIps),
+      routing: routing.buildCurrentRouting(),
+      geoDir: routing.geo.dir,
+      logDir: _logDir,
+      inbound: _inboundKind,
+      serverHosts: _serverHosts(),
+      bypassProcesses:
+          useProcessSplit &&
+              settings.splitMode == SplitMode.exclude &&
+              settings.splitApps.isNotEmpty
+          ? settings.splitApps.toList()
+          : const [],
+      onlyProcesses:
+          useProcessSplit &&
+              settings.splitMode == SplitMode.include &&
+              settings.splitApps.isNotEmpty
+          ? settings.splitApps.toList()
+          : const [],
+      alternatives: [
+        for (final i in _autoAlternatives(inbound))
+          withEndpointIps(i.outbound, _endpointIps),
+      ],
+    );
+  }
 
   Future<void> _resolveEndpoints(List<Inbound> inbounds) async {
     final hosts = {

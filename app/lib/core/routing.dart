@@ -231,6 +231,19 @@ const builtinModes = [
       routeOrder: 'block-direct-proxy',
     ),
   ),
+  RoutingMode(
+    'whitelist',
+    'Только выбранное',
+    'Selected only',
+    RoutingProfile(
+      name: 'Только выбранное',
+      globalProxy: false,
+      proxySites: [],
+      proxyIp: [],
+      directIp: ['geoip:private'],
+      routeOrder: 'block-proxy-direct',
+    ),
+  ),
 ];
 
 // ---- services (RT-4) ----
@@ -536,11 +549,13 @@ BuiltRouting buildRouting({
   );
 
   // 3. Services not on "Авто".
+  ServiceState effectiveServiceState(Service service) =>
+      user.services[service.id] ??
+      serviceDefaults[service.id] ??
+      ServiceState.auto;
+
   for (final service in services) {
-    final state =
-        user.services[service.id] ??
-        serviceDefaults[service.id] ??
-        ServiceState.auto;
+    final state = effectiveServiceState(service);
     if (state == ServiceState.auto) continue;
     final out = state == ServiceState.proxy ? 'proxy' : 'direct';
     add(
@@ -579,13 +594,15 @@ BuiltRouting buildRouting({
     }
   }
 
-  // 6. Country rules (skipped in pure "Everything via VPN" mode so all traffic really uses the tunnel).
+  // 6. Country rules (skipped in pure "Everything via VPN" and "Selected only" modes).
   final isPureAllVpn =
       modeId == 'all' ||
       (profile.globalProxy &&
           profile.directSites.isEmpty &&
           profile.proxySites.isEmpty);
-  if (user.country && !isPureAllVpn) {
+  final isWhitelist = modeId == 'whitelist';
+  final countryActive = user.country && !isPureAllVpn && !isWhitelist;
+  if (countryActive) {
     add(
       const ['geosite:ru-available-only-inside'],
       const [],
@@ -612,30 +629,74 @@ BuiltRouting buildRouting({
     // Xray has no DoT; DoH to the same resolver instead.
     _ => 'https://${domain.isNotEmpty ? domain : ip}/dns-query',
   };
-  final domesticDomains = [
-    ...domains(user.directSites),
-    ...['geosite:category-ru', 'geosite:ru-available-only-inside'].where(known),
-  ];
-  final dns = {
-    'tag': 'dns-query',
-    'queryStrategy': 'UseIPv4',
-    'servers': [
-      dnsAddress(
-        profile.remoteDnsType,
-        profile.remoteDnsIp,
-        profile.remoteDnsDomain,
-      ),
-      {
-        'address': dnsAddress(
-          profile.domesticDnsType,
-          profile.domesticDnsIp,
-          '',
-        ),
-        'domains': domesticDomains,
-        'skipFallback': true,
-      },
-    ],
-  };
+  final remoteAddr = dnsAddress(
+    profile.remoteDnsType,
+    profile.remoteDnsIp,
+    profile.remoteDnsDomain,
+  );
+  final domesticAddr = dnsAddress(
+    profile.domesticDnsType,
+    profile.domesticDnsIp,
+    '',
+  );
+  final Map<String, dynamic> dns;
+  if (profile.globalProxy) {
+    final domesticDomains = [
+      ...domains(user.directSites),
+      ...['geosite:category-ru', 'geosite:ru-available-only-inside'].where(known),
+    ];
+    dns = {
+      'tag': 'dns-query',
+      'queryStrategy': 'UseIPv4',
+      'servers': [
+        remoteAddr,
+        {
+          'address': domesticAddr,
+          'domains': domesticDomains,
+          'skipFallback': true,
+        },
+      ],
+    };
+  } else {
+    // Direct-by-default modes (`blocked`, `whitelist`): resolve via domesticDns
+    // by default so background OS queries never touch the VPN tunnel, and only
+    // send proxied domains to remoteDns (without falling back to domesticDns).
+    final directOverrideDomains = {
+      ...domains(user.directSites),
+      for (final service in services)
+        if (effectiveServiceState(service) == ServiceState.direct)
+          ...service.sites.where(known),
+    }.toList();
+    final proxyDomains = {
+      ...domains(user.proxySites),
+      for (final service in services)
+        if (effectiveServiceState(service) == ServiceState.proxy)
+          ...service.sites.where(known),
+      ...profile.proxySites.where(known),
+      if (countryActive && known('geosite:ru-blocked')) 'geosite:ru-blocked',
+    }.toList();
+    dns = {
+      'tag': 'dns-query',
+      'queryStrategy': 'UseIPv4',
+      'servers': [
+        if (proxyDomains.isNotEmpty && directOverrideDomains.isNotEmpty)
+          {
+            'address': domesticAddr,
+            'domains': directOverrideDomains,
+            'skipFallback': true,
+            'finalQuery': true,
+          },
+        if (proxyDomains.isNotEmpty)
+          {
+            'address': remoteAddr,
+            'domains': proxyDomains,
+            'skipFallback': true,
+            'finalQuery': true,
+          },
+        domesticAddr,
+      ],
+    };
+  }
 
   return BuiltRouting(rules, descriptions, dns, profile.domainStrategy);
 }

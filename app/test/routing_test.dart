@@ -133,6 +133,113 @@ void main() {
       expect(await route('ya.ru', modeId: 'non-ru'), 'direct');
     });
 
+    test('whitelist mode routes everything direct except chosen sites and services', () async {
+      final profile = mode('whitelist').profile;
+      expect(profile.globalProxy, isFalse);
+      expect(profile.proxySites, isEmpty);
+      expect(profile.proxyIp, isEmpty);
+      expect(profile.directIp, ['geoip:private']);
+      expect(profile.routeOrder, 'block-proxy-direct');
+
+      // Even with default country=true, blocked sites and Russian sites stay direct.
+      expect(await route('instagram.com', modeId: 'whitelist'), 'direct');
+      expect(await route('chatgpt.com', modeId: 'whitelist'), 'direct');
+      expect(await route('example.com', modeId: 'whitelist'), 'direct');
+      expect(await route('ya.ru', modeId: 'whitelist'), 'direct');
+
+      // Only user-selected sites and proxy services go via VPN.
+      final user = RoutingSettings(
+        proxySites: ['example.com'],
+        services: {'youtube': ServiceState.proxy},
+      );
+      expect(await route('example.com', modeId: 'whitelist', user: user), 'proxy');
+      expect(await route('youtube.com', modeId: 'whitelist', user: user), 'proxy');
+      expect(await route('instagram.com', modeId: 'whitelist', user: user), 'direct');
+      expect(await route('github.com', modeId: 'whitelist', user: user), 'direct');
+    });
+
+    test('DNS uses domesticDns by default in direct-default modes (blocked, whitelist)', () {
+      // Whitelist without proxy sites/services: only domesticDns, no remoteDns.
+      final emptyWhitelist = buildRouting(
+        profile: mode('whitelist').profile,
+        modeId: 'whitelist',
+        user: RoutingSettings(),
+        serviceDefaults: const {},
+        geo: geo,
+      );
+      expect(emptyWhitelist.dns['servers'], ['77.88.8.8']);
+
+      // Whitelist with selected site + service: remoteDns only for those domains,
+      // skipFallback + finalQuery so non-VPN domains stay on domesticDns and VPN
+      // domains don't leak to domesticDns.
+      final activeWhitelist = buildRouting(
+        profile: mode('whitelist').profile,
+        modeId: 'whitelist',
+        user: RoutingSettings(
+          proxySites: ['claude.ai'],
+          services: {'youtube': ServiceState.proxy},
+        ),
+        serviceDefaults: const {},
+        geo: geo,
+      );
+      final wlServers = activeWhitelist.dns['servers'] as List;
+      expect(wlServers.length, 2);
+      expect(wlServers[0], {
+        'address': 'https://1.1.1.1/dns-query',
+        'domains': ['domain:claude.ai', 'geosite:youtube'],
+        'skipFallback': true,
+        'finalQuery': true,
+      });
+      expect(wlServers[1], '77.88.8.8');
+
+      // Blocked mode: remoteDns handles profile.proxySites + ru-blocked; default is domesticDns.
+      final blocked = buildRouting(
+        profile: mode('blocked').profile,
+        modeId: 'blocked',
+        user: RoutingSettings(
+          directSites: ['instagram.com'],
+          services: {'telegram': ServiceState.direct},
+        ),
+        serviceDefaults: const {},
+        geo: geo,
+      );
+      final bServers = blocked.dns['servers'] as List;
+      expect(bServers.length, 3);
+      expect(bServers[0], {
+        'address': '77.88.8.8',
+        'domains': ['domain:instagram.com', 'geosite:telegram'],
+        'skipFallback': true,
+        'finalQuery': true,
+      });
+      final remoteEntry = bServers[1] as Map<String, dynamic>;
+      expect(remoteEntry['address'], 'https://1.1.1.1/dns-query');
+      expect(remoteEntry['skipFallback'], isTrue);
+      expect(remoteEntry['finalQuery'], isTrue);
+      expect(
+        remoteEntry['domains'],
+        containsAll(['geosite:ru-blocked', 'geosite:openai', 'geosite:anthropic']),
+      );
+      expect(bServers[2], '77.88.8.8');
+
+      // GlobalProxy modes (non-ru, all) keep remoteDns as default and domesticDns for RU domains.
+      for (final id in ['non-ru', 'all']) {
+        final built = buildRouting(
+          profile: mode(id).profile,
+          modeId: id,
+          user: RoutingSettings(),
+          serviceDefaults: const {},
+          geo: geo,
+        );
+        final servers = built.dns['servers'] as List;
+        expect(servers.length, 2);
+        expect(servers[0], 'https://1.1.1.1/dns-query');
+        final dom = servers[1] as Map<String, dynamic>;
+        expect(dom['address'], '77.88.8.8');
+        expect(dom['skipFallback'], isTrue);
+        expect(dom['domains'], contains('geosite:category-ru'));
+      }
+    });
+
     test('user rules override the mode, including IP/CIDR explain', () async {
       final user = RoutingSettings(
         directSites: ['instagram.com', '8.8.8.8'],

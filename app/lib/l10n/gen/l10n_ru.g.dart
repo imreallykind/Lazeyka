@@ -246,6 +246,10 @@ class LRu extends L {
   String get modeHintAll => 'Весь трафик через VPN';
 
   @override
+  String get modeHintWhitelist =>
+      'Через VPN только ваши сайты и сервисы, остальное напрямую';
+
+  @override
   String get modeHintProxyDefault => 'По умолчанию через VPN';
 
   @override
@@ -275,6 +279,10 @@ class LRu extends L {
 
   @override
   String get countryRulesOffInAll => 'Отключено в режиме «Всё через VPN»';
+
+  @override
+  String get countryRulesOffInWhitelist =>
+      'Отключено в режиме «Только выбранное»';
 
   @override
   String get blockAds => 'Блокировать рекламу';
@@ -444,6 +452,13 @@ class LRu extends L {
   @override
   String get splitWindowsHint =>
       'Показаны запущенные программы. Откройте нужную программу и обновите список';
+
+  @override
+  String get splitMacHint =>
+      'Показаны установленные и запущенные приложения. Работает в режиме TUN';
+
+  @override
+  String get splitHintProxy => 'Недоступно в режиме системного прокси';
 
   @override
   String get splitSelectAtLeastOne => 'Выберите хотя бы одно приложение';

@@ -90,6 +90,8 @@ class RoutingScreen extends StatelessWidget {
         (mode.profile.globalProxy &&
             mode.profile.directSites.isEmpty &&
             mode.profile.proxySites.isEmpty);
+    final isWhitelist = mode.id == 'whitelist';
+    final countryDisabled = isPureAllVpn || isWhitelist;
     return [
       header(t.rules),
       SwitchListTile(
@@ -99,11 +101,15 @@ class RoutingScreen extends StatelessWidget {
         subtitle: Text(t.blockAdsHint),
       ),
       SwitchListTile(
-        value: app.routing.country && !isPureAllVpn,
-        onChanged: isPureAllVpn ? null : app.setCountry,
+        value: app.routing.country && !countryDisabled,
+        onChanged: countryDisabled ? null : app.setCountry,
         title: Text(t.countryRules),
         subtitle: Text(
-          isPureAllVpn ? t.countryRulesOffInAll : t.countryRulesHint,
+          isPureAllVpn
+              ? t.countryRulesOffInAll
+              : isWhitelist
+              ? t.countryRulesOffInWhitelist
+              : t.countryRulesHint,
         ),
       ),
       SwitchListTile(
@@ -169,6 +175,7 @@ class RoutingScreen extends StatelessWidget {
     'blocked' => t.modeHintBlocked,
     'non-ru' => t.modeHintNonRu,
     'all' => t.modeHintAll,
+    'whitelist' => t.modeHintWhitelist,
     _ =>
       m.profile.globalProxy ? t.modeHintProxyDefault : t.modeHintDirectDefault,
   };

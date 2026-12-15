@@ -329,6 +329,77 @@ class MacosVpnBackend extends VpnBackend {
     );
   }
 
+  /// Installed and running macOS `.app` bundles for TUN split tunneling.
+  ///
+  /// Uses resolved bundle directory paths with a trailing `/` so Xray-core's
+  /// `ProcessNameMatcher` matches both the main executable and every nested
+  /// helper process inside `<App>.app/Contents/...` via prefix matching.
+  @override
+  Future<List<InstalledApp>> apps() async {
+    final byPath = <String, String>{};
+    const own = {'lazeyka'};
+
+    void addBundle(String rawPath) {
+      var path = rawPath;
+      while (path.endsWith('/') && path.length > 1) {
+        path = path.substring(0, path.length - 1);
+      }
+      if (!path.endsWith('.app')) return;
+      final base = path.split('/').last;
+      final label = base.substring(0, base.length - 4);
+      if (label.isEmpty || own.contains(label.toLowerCase())) return;
+      var resolved = path;
+      try {
+        resolved = FileSystemEntity.isLinkSync(path)
+            ? Link(path).resolveSymbolicLinksSync()
+            : Directory(path).resolveSymbolicLinksSync();
+      } catch (_) {}
+      while (resolved.endsWith('/') && resolved.length > 1) {
+        resolved = resolved.substring(0, resolved.length - 1);
+      }
+      byPath.putIfAbsent('$resolved/', () => label);
+    }
+
+    void scanDir(String dirPath, {int depth = 0}) {
+      final dir = Directory(dirPath);
+      if (!dir.existsSync()) return;
+      try {
+        for (final entity in dir.listSync(followLinks: false)) {
+          final name = entity.path.split('/').last;
+          if (name.startsWith('.')) continue;
+          if (name.endsWith('.app')) {
+            addBundle(entity.path);
+          } else if (depth == 0 && entity is Directory) {
+            scanDir(entity.path, depth: 1);
+          }
+        }
+      } catch (_) {}
+    }
+
+    scanDir('/Applications');
+    scanDir('/System/Applications');
+    scanDir('$_home/Applications');
+
+    // Pick up running `.app` bundles launched from outside standard folders.
+    try {
+      final res = await Process.run('ps', ['-axo', 'comm=']);
+      if (res.exitCode == 0) {
+        for (final raw in '${res.stdout}'.split('\n')) {
+          final line = raw.trim();
+          if (line.isEmpty || line.startsWith('/System/Library/')) continue;
+          final idx = line.indexOf('.app/');
+          if (idx > 0) {
+            addBundle(line.substring(0, idx + 4));
+          }
+        }
+      }
+    } catch (_) {}
+
+    return [
+      for (final e in byPath.entries) InstalledApp(e.key, e.value),
+    ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+  }
+
   @override
   Future<void> openUrl(String url) => Process.run('open', [url]);
 

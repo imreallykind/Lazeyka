@@ -52,7 +52,11 @@ void main() {
   // address. Sent "direct", it came back into the TUN: a loop of tens of
   // thousands of sockets that left the core no file descriptors for the proxy.
   test('tun: the TUN own addresses are blocked except DNS on port 53', () {
-    for (final kind in [InboundKind.androidTun, InboundKind.windowsTun]) {
+    for (final kind in [
+      InboundKind.androidTun,
+      InboundKind.windowsTun,
+      InboundKind.macosTun,
+    ]) {
       final c = buildXrayConfig(
         {'protocol': 'vless'},
         routing: routing,
@@ -100,9 +104,30 @@ void main() {
     });
   });
 
+  test('macosTun: supports bundle folder paths in onlyProcesses and bypassProcesses', () {
+    final bundle = '/Applications/Google Chrome.app/';
+    final c = buildXrayConfig(
+      {'protocol': 'vless'},
+      routing: routing,
+      geoDir: '/g',
+      logDir: '/l',
+      inbound: InboundKind.macosTun,
+      onlyProcesses: [bundle],
+    );
+    final r = rules(c);
+    expect(r[1]['process'], isNull, reason: 'DNS stays for everyone');
+    expect(r[2]['process'], [bundle]);
+    expect(r.last, {
+      'type': 'field',
+      'network': 'tcp,udp',
+      'outboundTag': 'direct',
+    });
+  });
+
   // Russian DPI stalls a burst of new REALITY connections to one server, and
-  // connecting a phone is such a burst. XHTTP carries it all in one connection.
-  test('xhttp: one multiplexed connection, other settings kept', () {
+  // connecting a phone is such a burst. XHTTP carries it all in one connection,
+  // while keeping rotation limits so a single TCP connection isn't held forever.
+  test('xhttp: one multiplexed connection with default rotation, other settings kept', () {
     final xhttp = {
       'protocol': 'vless',
       'streamSettings': {
@@ -126,7 +151,11 @@ void main() {
     expect(x['path'], '/');
     expect(x['extra'], {
       'xPaddingBytes': '100-1000',
-      'xmux': {'maxConnections': 1},
+      'xmux': {
+        'maxConnections': 1,
+        'hMaxRequestTimes': '600-900',
+        'hMaxReusableSecs': '1800-3000',
+      },
     });
     // The parsed outbound itself stays as it was (it is cached per inbound).
     expect(
@@ -145,6 +174,55 @@ void main() {
     expect(((raw['outbounds'] as List).first as Map)['streamSettings'], {
       'network': 'raw',
     });
+  });
+
+  test('xhttp: merges existing xmux settings and strips incompatible maxConcurrency', () {
+    final xhttp = {
+      'protocol': 'vless',
+      'streamSettings': {
+        'network': 'xhttp',
+        'xhttpSettings': {
+          'path': '/x',
+          'extra': {
+            'xPaddingBytes': '100-500',
+            'xmux': {
+              'maxConnections': '1-4',
+              'maxConcurrency': '16-32',
+              'hMaxRequestTimes': '200-400',
+              'hMaxReusableSecs': '900-1200',
+              'cMaxReuseTimes': '10-20',
+              'hKeepAlivePeriod': 30,
+            },
+          },
+        },
+      },
+    };
+    final c = buildXrayConfig(
+      xhttp,
+      routing: routing,
+      geoDir: '/g',
+      logDir: '/l',
+    );
+    final xmux =
+        ((((c['outbounds'] as List).first as Map)['streamSettings']
+                    as Map)['xhttpSettings']
+                as Map)['extra']['xmux']
+            as Map;
+    expect(xmux, {
+      'maxConnections': 1,
+      'hMaxRequestTimes': '200-400',
+      'hMaxReusableSecs': '900-1200',
+      'cMaxReuseTimes': '10-20',
+      'hKeepAlivePeriod': 30,
+    });
+    expect(xmux.containsKey('maxConcurrency'), isFalse);
+    // Original outbound xmux is not mutated.
+    final origXmux =
+        (((xhttp['streamSettings'] as Map)['xhttpSettings'] as Map)['extra']
+                as Map)['xmux']
+            as Map;
+    expect(origXmux['maxConcurrency'], '16-32');
+    expect(origXmux['maxConnections'], '1-4');
   });
 
   // A burst of WS connections offering "h2,http/1.1" in the ClientHello is

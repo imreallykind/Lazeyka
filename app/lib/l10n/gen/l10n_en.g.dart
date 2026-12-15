@@ -245,6 +245,10 @@ class LEn extends L {
   String get modeHintAll => 'All traffic via VPN';
 
   @override
+  String get modeHintWhitelist =>
+      'Only your sites and services via VPN, everything else direct';
+
+  @override
   String get modeHintProxyDefault => 'Via VPN by default';
 
   @override
@@ -273,6 +277,9 @@ class LEn extends L {
 
   @override
   String get countryRulesOffInAll => 'Inactive in “Everything via VPN” mode';
+
+  @override
+  String get countryRulesOffInWhitelist => 'Inactive in “Selected only” mode';
 
   @override
   String get blockAds => 'Block ads';
@@ -439,6 +446,13 @@ class LEn extends L {
   @override
   String get splitWindowsHint =>
       'Showing running apps. Launch the app you need and refresh the list';
+
+  @override
+  String get splitMacHint =>
+      'Showing installed and running apps. Works in TUN mode';
+
+  @override
+  String get splitHintProxy => 'Unavailable in system proxy mode';
 
   @override
   String get splitSelectAtLeastOne => 'Select at least one app';

@@ -523,6 +523,12 @@ abstract class L {
   /// **'Весь трафик через VPN'**
   String get modeHintAll;
 
+  /// No description provided for @modeHintWhitelist.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через VPN только ваши сайты и сервисы, остальное напрямую'**
+  String get modeHintWhitelist;
+
   /// No description provided for @modeHintProxyDefault.
   ///
   /// In ru, this message translates to:
@@ -576,6 +582,12 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Отключено в режиме «Всё через VPN»'**
   String get countryRulesOffInAll;
+
+  /// No description provided for @countryRulesOffInWhitelist.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключено в режиме «Только выбранное»'**
+  String get countryRulesOffInWhitelist;
 
   /// No description provided for @blockAds.
   ///
@@ -882,6 +894,18 @@ abstract class L {
   /// In ru, this message translates to:
   /// **'Показаны запущенные программы. Откройте нужную программу и обновите список'**
   String get splitWindowsHint;
+
+  /// No description provided for @splitMacHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны установленные и запущенные приложения. Работает в режиме TUN'**
+  String get splitMacHint;
+
+  /// No description provided for @splitHintProxy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недоступно в режиме системного прокси'**
+  String get splitHintProxy;
 
   /// No description provided for @splitSelectAtLeastOne.
   ///

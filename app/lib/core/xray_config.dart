@@ -100,7 +100,8 @@ List<Map<String, dynamic>> _inbounds(InboundKind kind) => switch (kind) {
 /// [serverHosts]: addresses of all our servers. They always go direct, so pings
 /// and probes from the UI that enter the tunnel (Windows) are not proxied twice.
 ///
-/// Windows split tunneling (1.0-TZ WIN-3), by process name without ".exe":
+/// Desktop split tunneling (1.0-TZ WIN-3, macOS TUN), by process name
+/// (Windows without ".exe") or executable/bundle path (macOS):
 /// [bypassProcesses] always go direct; with [onlyProcesses] the routing rules
 /// apply to those programs only and everything else goes direct.
 ///
@@ -193,8 +194,12 @@ Map<String, dynamic> buildXrayConfig(
 /// Settings that get past Russian DPI, which stalls a burst of new connections
 /// to one server for about a minute (connecting a phone is such a burst: every
 /// app reconnects at once):
-/// - XHTTP: everything through one multiplexed connection. TCP REALITY with
-///   Vision cannot be multiplexed.
+/// - XHTTP: everything through one multiplexed connection (`maxConnections: 1`),
+///   preserving rotation params from the link (`hMaxRequestTimes`,
+///   `hMaxReusableSecs`, etc.) with safe defaults so one TCP connection isn't
+///   held forever. `maxConcurrency` is removed because Xray-core rejects it
+///   when combined with `maxConnections`. TCP REALITY with Vision cannot be
+///   multiplexed.
 /// - WS over TLS: ALPN http/1.1 only. A burst offering "h2,http/1.1" is
 ///   stalled while http/1.1 alone passes; WS can't run over HTTP/2 anyway.
 Map<String, dynamic> _dpiSafe(Map<String, dynamic> outbound) {
@@ -204,14 +209,23 @@ Map<String, dynamic> _dpiSafe(Map<String, dynamic> outbound) {
   if (ss['network'] == 'xhttp') {
     final x = (ss['xhttpSettings'] as Map?) ?? const {};
     final extra = (x['extra'] as Map?) ?? const {};
+    final xmux = extra['xmux'] is Map
+        ? Map<String, dynamic>.from(extra['xmux'] as Map)
+        : <String, dynamic>{};
+    // Xray-core rejects configs that specify both maxConnections and maxConcurrency.
+    xmux.remove('maxConcurrency');
+    xmux['maxConnections'] = 1;
+    if (xmux['hMaxRequestTimes'] == null || xmux['hMaxRequestTimes'] == '') {
+      xmux['hMaxRequestTimes'] = '600-900';
+    }
+    if (xmux['hMaxReusableSecs'] == null || xmux['hMaxReusableSecs'] == '') {
+      xmux['hMaxReusableSecs'] = '1800-3000';
+    }
     o['streamSettings'] = {
       ...ss,
       'xhttpSettings': {
         ...x,
-        'extra': {
-          ...extra,
-          'xmux': {'maxConnections': 1},
-        },
+        'extra': {...extra, 'xmux': xmux},
       },
     };
   } else if (ss['network'] == 'ws' && ss['security'] == 'tls') {

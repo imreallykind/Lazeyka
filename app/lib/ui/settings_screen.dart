@@ -94,12 +94,15 @@ class SettingsScreen extends StatelessWidget {
                   Vpn.isMacOS ? t.autostartHintMac : t.autostartHint,
                 ),
               ),
-            if (Vpn.isAndroid || Vpn.isWindows)
+            if (Vpn.isAndroid || Vpn.isDesktop)
               ListTile(
                 leading: const Icon(Icons.apps),
+                enabled: !(Vpn.isMacOS && app.systemProxy),
                 title: Text(t.splitTunneling),
                 subtitle: Text(
-                  app.splitMode == SplitMode.off || app.splitApps.isEmpty
+                  Vpn.isMacOS && app.systemProxy
+                      ? t.splitHintProxy
+                      : app.splitMode == SplitMode.off || app.splitApps.isEmpty
                       ? t.splitOffShort
                       : switch (app.splitMode) {
                           SplitMode.off => t.splitOffShort,
@@ -111,7 +114,9 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         },
                 ),
-                onTap: () => _open(context, SplitScreen(app: app)),
+                onTap: Vpn.isMacOS && app.systemProxy
+                    ? null
+                    : () => _open(context, SplitScreen(app: app)),
               ),
             const Divider(),
             SwitchListTile(
@@ -231,7 +236,7 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Per-app split tunneling (Android & Windows).
+/// Per-app split tunneling (Android, Windows & macOS TUN).
 class SplitScreen extends StatefulWidget {
   const SplitScreen({super.key, required this.app});
 
@@ -278,7 +283,7 @@ class _SplitScreenState extends State<SplitScreen> {
       appBar: AppBar(
         title: Text(t.splitTunneling),
         actions: [
-          if (Vpn.isWindows)
+          if (Vpn.isDesktop)
             IconButton(
               tooltip: t.update,
               onPressed: _loading ? null : _reload,
@@ -342,7 +347,7 @@ class _SplitScreenState extends State<SplitScreen> {
                 ),
               ),
               if (app.splitMode != SplitMode.off) ...[
-                if (Vpn.isWindows)
+                if (Vpn.isDesktop)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                     child: Row(
@@ -355,7 +360,7 @@ class _SplitScreenState extends State<SplitScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            t.splitWindowsHint,
+                            Vpn.isMacOS ? t.splitMacHint : t.splitWindowsHint,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
